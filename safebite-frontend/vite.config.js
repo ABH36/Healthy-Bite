@@ -63,4 +63,17 @@ export default defineConfig({
       }
     })
   ],
+  // ✅ FIX: Added Build Configuration to solve Vercel Chunk Size Error
+  build: {
+    chunkSizeWarningLimit: 1600, // Limit badha diya (500kb -> 1600kb)
+    rollupOptions: {
+        output: {
+            manualChunks(id) {
+                if (id.includes('node_modules')) {
+                    return 'vendor'; // Heavy libraries ko alag file me tod diya
+                }
+            }
+        }
+    }
+  }
 })
