@@ -15,12 +15,12 @@ import BottomNav from './BottomNav';
 import TopBar from './TopBar';
 import SplashScreen from './SplashScreen'; 
 import PrivacyPolicy from './PrivacyPolicy'; 
-import About from './About'; // ✅ Added About Page Import
+import About from './About'; // ✅ About Page Import
 
 // 🔥 Import Firebase Functions
 import { requestPermission, onMessageListener } from './firebase';
 
-// Helper
+// Helper for Haptic Feedback
 const haptic = () => { if (navigator.vibrate) navigator.vibrate(15); };
 
 // --- 🏠 HOME COMPONENT (PREMIUM DARK UI) ---
@@ -40,7 +40,7 @@ const Home = () => {
       return !sessionStorage.getItem('hb_splash_shown');
   });
 
-  // 🎬 1. SPLASH EFFECT (Preserved)
+  // 🎬 1. SPLASH EFFECT
   useEffect(() => {
       if (loading) {
           const timer = setTimeout(() => {
@@ -51,7 +51,7 @@ const Home = () => {
       }
   }, [loading]);
 
-  // 🔥 2. NOTIFICATION SYSTEM (Preserved)
+  // 🔥 2. NOTIFICATION SYSTEM
   useEffect(() => {
       const syncToken = async () => {
           const token = await requestPermission();
@@ -90,7 +90,7 @@ const Home = () => {
       setCurrentLang(newLang);
   };
 
-  // 📱 PWA Install Handler (Preserved)
+  // 📱 PWA Install Handler
   useEffect(() => {
     const handler = (e) => { e.preventDefault(); setDeferredPrompt(prev => prev ? prev : e); };
     window.addEventListener('beforeinstallprompt', handler);
@@ -107,7 +107,7 @@ const Home = () => {
 
   const navTo = (path) => { haptic(); navigate(path); };
 
-  // 🔄 Fetch Data (Preserved)
+  // 🔄 Fetch Data
   useEffect(() => {
       const fetchData = async () => {
           const savedHistory = JSON.parse(localStorage.getItem('safebite_history') || '[]');
@@ -273,15 +273,32 @@ const Home = () => {
         </button>
       )}
 
-      {/* ✅ NEW FOOTER WITH PRIVACY LINK */}
-      <div className="mt-10 flex flex-col items-center gap-3">
-          <button 
-            onClick={() => navTo('/privacy-policy')} 
-            className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 hover:text-[#1DBF73] transition-colors uppercase tracking-widest border-b border-transparent hover:border-[#1DBF73]"
-          >
-            <Shield size={10} /> Privacy Policy
-          </button>
-          <p className="text-[10px] font-bold tracking-[0.2em] text-gray-700 uppercase">HealthyBite v2.0</p>
+      {/* ✅ NEW FOOTER: Privacy & About Links */}
+      <div className="mt-10 flex flex-col items-center gap-4 pb-8">
+          <div className="flex items-center gap-6">
+              {/* Privacy Policy Link */}
+              <button 
+                onClick={() => navTo('/privacy-policy')} 
+                className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 hover:text-[#1DBF73] transition-colors uppercase tracking-widest group"
+              >
+                <Shield size={12} className="group-hover:text-[#1DBF73] transition-colors" /> Privacy
+              </button>
+
+              {/* Divider Dot */}
+              <div className="w-1 h-1 bg-gray-700 rounded-full"></div>
+
+              {/* About / Architecture Link */}
+              <button 
+                onClick={() => navTo('/about')} 
+                className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 hover:text-[#1DBF73] transition-colors uppercase tracking-widest group"
+              >
+                <Info size={12} className="group-hover:text-[#1DBF73] transition-colors" /> System Arch
+              </button>
+          </div>
+          
+          <p className="text-[10px] font-bold tracking-[0.2em] text-gray-800 uppercase opacity-50">
+            HealthyBite v2.0 • Made in India 🇮🇳
+          </p>
       </div>
 
     </div>

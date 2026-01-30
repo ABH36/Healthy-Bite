@@ -140,9 +140,10 @@ const HealthProfile = () => {
                                         onChange={(e) => setFormData({...formData, gender: e.target.value})}
                                         className="w-full p-4 bg-black border border-white/10 rounded-2xl text-white outline-none focus:border-blue-500/50 focus:bg-white/5 transition-all appearance-none"
                                     >
-                                        <option>Male</option>
-                                        <option>Female</option>
-                                        <option>Other</option>
+                                        {/* ✅ FIX: Added black background to options for visibility */}
+                                        <option className="bg-[#121212] text-white">Male</option>
+                                        <option className="bg-[#121212] text-white">Female</option>
+                                        <option className="bg-[#121212] text-white">Other</option>
                                     </select>
                                     <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">▼</div>
                                 </div>
