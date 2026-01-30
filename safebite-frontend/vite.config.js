@@ -17,7 +17,7 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.startsWith('/api'),
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'healthybite-api-cache', // Updated Cache Name
+              cacheName: 'healthybite-api-cache',
               expiration: {
                 maxEntries: 50,
                 maxAgeSeconds: 86400 // 24 Hours
@@ -31,15 +31,11 @@ export default defineConfig({
       },
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
       manifest: {
-        // 🏆 NEW BRAND NAME
         name: 'HealthyBite - Smart Food Scanner',
         short_name: 'HealthyBite',
         description: 'Scan food for toxins and allergens instantly.',
-        
-        // 🎨 NEW BRAND COLORS
-        theme_color: '#1DBF73', // Emerald Green
-        background_color: '#F7FDFB', // Off-white Mint
-        
+        theme_color: '#1DBF73',
+        background_color: '#F7FDFB',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
@@ -63,17 +59,9 @@ export default defineConfig({
       }
     })
   ],
-  
+  // ✅ FIX: Removed manualChunks (it was causing the crash).
+  // Simply increased the warning limit so Vercel doesn't complain.
   build: {
-    chunkSizeWarningLimit: 1600, 
-    rollupOptions: {
-        output: {
-            manualChunks(id) {
-                if (id.includes('node_modules')) {
-                    return 'vendor'; 
-                }
-            }
-        }
-    }
+    chunkSizeWarningLimit: 3000, // 3000kB (3MB) limit set, so warnings won't stop the build
   }
 })
