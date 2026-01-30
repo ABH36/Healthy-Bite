@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { ArrowLeft, User, Activity, AlertCircle, Save } from 'lucide-react';
-import { getDeviceId } from './utils/device'; // Ensure path is correct based on your folder structure
+import { ArrowLeft, User, Activity, AlertCircle, Save, Check } from 'lucide-react';
+import { getDeviceId } from './utils/device'; 
 
 const HealthProfile = () => {
     const navigate = useNavigate();
@@ -75,118 +75,155 @@ const HealthProfile = () => {
         }
     };
 
-    if (loading) return <div className="p-10 text-center">Loading Profile...</div>;
+    if (loading) return (
+        <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center">
+            <div className="w-10 h-10 border-4 border-[#1DBF73] border-t-transparent rounded-full animate-spin"></div>
+        </div>
+    );
 
     return (
-        // ✅ CRITICAL FIX: Changed pb-10 to pb-32 (128px padding)
-        // This ensures the Save button is visible ABOVE the floating scanner bar.
-        <div className="w-full bg-gray-50 min-h-full pt-24 px-4">
+        // 🌑 PREMIUM DARK CONTAINER
+        <div className="w-full bg-[#0A0A0A] min-h-full pt-24 px-4 pb-32 relative">
             
-            {/* Header */}
-            <div className="bg-white p-4 shadow-sm flex items-center gap-4 sticky top-0 z-10">
-                <button onClick={() => navigate('/')} className="p-2 rounded-full hover:bg-gray-100">
-                    <ArrowLeft size={24} className="text-gray-700" />
-                </button>
-                <h1 className="text-xl font-bold text-gray-800">My Health Profile</h1>
+            {/* Ambient Background Glow */}
+            <div className="absolute top-0 left-0 w-full h-96 bg-gradient-to-b from-[#1DBF73]/5 to-transparent pointer-events-none"></div>
+
+            {/* Header (Glass Fixed) */}
+            <div className="fixed top-0 left-0 right-0 z-30 bg-[#0A0A0A]/80 backdrop-blur-xl border-b border-white/5 safe-top">
+                <div className="bg-transparent p-4 flex items-center gap-4 max-w-md mx-auto">
+                    <button onClick={() => navigate('/')} className="p-2.5 rounded-full bg-white/5 hover:bg-white/10 text-white transition-all active:scale-90 border border-white/5">
+                        <ArrowLeft size={20} />
+                    </button>
+                    <h1 className="text-xl font-black text-white tracking-tight">Health Profile</h1>
+                </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="max-w-md mx-auto p-5 space-y-6">
+            <form onSubmit={handleSubmit} className="max-w-md mx-auto space-y-6 relative z-10">
                 
-                {/* Basic Info */}
-                <div className="bg-white p-5 rounded-2xl shadow-sm space-y-4">
-                    <div className="flex items-center gap-2 text-blue-600 font-bold mb-2">
-                        <User size={20} />
-                        <h2>Basic Details</h2>
+                {/* Basic Info Card */}
+                <div className="bg-[#121212] p-6 rounded-[2rem] shadow-xl border border-white/5">
+                    <div className="flex items-center gap-3 text-blue-400 font-bold mb-6">
+                        <div className="bg-blue-500/10 p-2 rounded-lg">
+                            <User size={20} />
+                        </div>
+                        <h2 className="text-lg tracking-wide">Basic Details</h2>
                     </div>
                     
-                    <div>
-                        <label className="text-xs text-gray-400 font-bold uppercase">Name</label>
-                        <input 
-                            type="text" 
-                            value={formData.name}
-                            onChange={(e) => setFormData({...formData, name: e.target.value})}
-                            className="w-full mt-1 p-3 bg-gray-50 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
-                            placeholder="Enter your name"
-                        />
-                    </div>
-
-                    <div className="flex gap-4">
-                        <div className="flex-1">
-                            <label className="text-xs text-gray-400 font-bold uppercase">Age</label>
+                    <div className="space-y-5">
+                        <div>
+                            <label className="text-[10px] text-gray-500 font-bold uppercase tracking-widest ml-1 mb-1.5 block">Name</label>
                             <input 
-                                type="number" 
-                                value={formData.age}
-                                onChange={(e) => setFormData({...formData, age: e.target.value})}
-                                className="w-full mt-1 p-3 bg-gray-50 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
-                                placeholder="25"
+                                type="text" 
+                                value={formData.name}
+                                onChange={(e) => setFormData({...formData, name: e.target.value})}
+                                className="w-full p-4 bg-black border border-white/10 rounded-2xl text-white outline-none focus:border-blue-500/50 focus:bg-white/5 transition-all placeholder-gray-700"
+                                placeholder="Enter your name"
                             />
                         </div>
-                        <div className="flex-1">
-                            <label className="text-xs text-gray-400 font-bold uppercase">Gender</label>
-                            <select 
-                                value={formData.gender}
-                                onChange={(e) => setFormData({...formData, gender: e.target.value})}
-                                className="w-full mt-1 p-3 bg-gray-50 rounded-xl outline-none focus:ring-2 focus:ring-blue-500"
-                            >
-                                <option>Male</option>
-                                <option>Female</option>
-                                <option>Other</option>
-                            </select>
+
+                        <div className="flex gap-4">
+                            <div className="flex-1">
+                                <label className="text-[10px] text-gray-500 font-bold uppercase tracking-widest ml-1 mb-1.5 block">Age</label>
+                                <input 
+                                    type="number" 
+                                    value={formData.age}
+                                    onChange={(e) => setFormData({...formData, age: e.target.value})}
+                                    className="w-full p-4 bg-black border border-white/10 rounded-2xl text-white outline-none focus:border-blue-500/50 focus:bg-white/5 transition-all placeholder-gray-700"
+                                    placeholder="25"
+                                />
+                            </div>
+                            <div className="flex-1">
+                                <label className="text-[10px] text-gray-500 font-bold uppercase tracking-widest ml-1 mb-1.5 block">Gender</label>
+                                <div className="relative">
+                                    <select 
+                                        value={formData.gender}
+                                        onChange={(e) => setFormData({...formData, gender: e.target.value})}
+                                        className="w-full p-4 bg-black border border-white/10 rounded-2xl text-white outline-none focus:border-blue-500/50 focus:bg-white/5 transition-all appearance-none"
+                                    >
+                                        <option>Male</option>
+                                        <option>Female</option>
+                                        <option>Other</option>
+                                    </select>
+                                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">▼</div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                {/* Conditions */}
-                <div className="bg-white p-5 rounded-2xl shadow-sm">
-                    <div className="flex items-center gap-2 text-red-500 font-bold mb-4">
-                        <Activity size={20} />
-                        <h2>Health Conditions</h2>
+                {/* Conditions Card */}
+                <div className="bg-[#121212] p-6 rounded-[2rem] shadow-xl border border-white/5">
+                    <div className="flex items-center gap-3 text-red-400 font-bold mb-6">
+                        <div className="bg-red-500/10 p-2 rounded-lg">
+                            <Activity size={20} />
+                        </div>
+                        <h2 className="text-lg tracking-wide">Health Conditions</h2>
                     </div>
                     <div className="space-y-3">
-                        {conditionsList.map(item => (
-                            <label key={item} className="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-gray-50">
-                                <input 
-                                    type="checkbox"
-                                    checked={formData.conditions.includes(item)}
-                                    onChange={() => toggleSelection('conditions', item)}
-                                    className="w-5 h-5 accent-red-500"
-                                />
-                                <span className="text-gray-700 font-medium">{item}</span>
-                            </label>
-                        ))}
+                        {conditionsList.map(item => {
+                            const isSelected = formData.conditions.includes(item);
+                            return (
+                                <label key={item} 
+                                    className={`flex items-center gap-4 p-4 border rounded-2xl cursor-pointer transition-all duration-300 ${
+                                        isSelected 
+                                        ? 'bg-red-500/10 border-red-500/50 shadow-[0_0_15px_rgba(239,68,68,0.15)]' 
+                                        : 'bg-black/40 border-white/5 hover:bg-white/5'
+                                    }`}
+                                >
+                                    <div className={`w-6 h-6 rounded-full border flex items-center justify-center transition-colors ${
+                                        isSelected ? 'bg-red-500 border-red-500' : 'border-gray-600'
+                                    }`}>
+                                        {isSelected && <Check size={14} className="text-black stroke-[4]" />}
+                                    </div>
+                                    <input 
+                                        type="checkbox"
+                                        checked={isSelected}
+                                        onChange={() => toggleSelection('conditions', item)}
+                                        className="hidden"
+                                    />
+                                    <span className={`font-medium ${isSelected ? 'text-white' : 'text-gray-400'}`}>{item}</span>
+                                </label>
+                            );
+                        })}
                     </div>
                 </div>
 
-                {/* Allergens */}
-                <div className="bg-white p-5 rounded-2xl shadow-sm">
-                    <div className="flex items-center gap-2 text-orange-500 font-bold mb-4">
-                        <AlertCircle size={20} />
-                        <h2>Allergies</h2>
+                {/* Allergens Card */}
+                <div className="bg-[#121212] p-6 rounded-[2rem] shadow-xl border border-white/5">
+                    <div className="flex items-center gap-3 text-orange-400 font-bold mb-6">
+                        <div className="bg-orange-500/10 p-2 rounded-lg">
+                            <AlertCircle size={20} />
+                        </div>
+                        <h2 className="text-lg tracking-wide">Allergies</h2>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                        {allergensList.map(item => (
-                            <button
-                                key={item}
-                                type="button"
-                                onClick={() => toggleSelection('allergens', item)}
-                                className={`px-4 py-2 rounded-full text-sm font-bold transition-all ${
-                                    formData.allergens.includes(item) 
-                                    ? 'bg-orange-100 text-orange-700 border border-orange-200' 
-                                    : 'bg-gray-100 text-gray-500 border border-transparent'
-                                }`}
-                            >
-                                {item}
-                            </button>
-                        ))}
+                    <div className="flex flex-wrap gap-3">
+                        {allergensList.map(item => {
+                             const isSelected = formData.allergens.includes(item);
+                             return (
+                                <button
+                                    key={item}
+                                    type="button"
+                                    onClick={() => toggleSelection('allergens', item)}
+                                    className={`px-5 py-2.5 rounded-xl text-sm font-bold transition-all border ${
+                                        isSelected 
+                                        ? 'bg-orange-500/20 text-orange-400 border-orange-500/50 shadow-[0_0_10px_rgba(249,115,22,0.2)]' 
+                                        : 'bg-black/40 text-gray-500 border-white/5 hover:border-white/10'
+                                    }`}
+                                >
+                                    {item}
+                                </button>
+                             );
+                        })}
                     </div>
                 </div>
 
+                {/* Save Button */}
                 <button 
                     type="submit" 
                     disabled={saving}
-                    className="w-full bg-black text-white py-4 rounded-xl font-bold hover:bg-gray-800 transition-all shadow-lg flex justify-center items-center gap-2"
+                    className="w-full bg-[#1DBF73] text-black py-4 rounded-2xl font-black text-lg hover:bg-[#15a362] transition-all shadow-[0_0_30px_rgba(29,191,115,0.3)] flex justify-center items-center gap-3 active:scale-95 disabled:opacity-50 disabled:active:scale-100"
                 >
-                    <Save size={20} />
+                    {saving ? <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></div> : <Save size={22} />}
                     {saving ? "Saving..." : "Save Profile"}
                 </button>
 

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { Scan, Search, Activity, Bell, AlertTriangle, Info, Download, Trash2, Clock } from 'lucide-react';
+import { Scan, Search, Activity, Bell, AlertTriangle, Info, Download, Trash2, Clock, Shield } from 'lucide-react';
 import { getDeviceId } from './utils/device';
 import { getLanguage, setLanguage } from './utils/lang';
 
@@ -15,14 +15,15 @@ import BottomNav from './BottomNav';
 import TopBar from './TopBar';
 import SplashScreen from './SplashScreen'; 
 import PrivacyPolicy from './PrivacyPolicy'; 
+import About from './About'; // ✅ Added About Page Import
 
-// 🔥 Phase 22: Import Firebase Functions
+// 🔥 Import Firebase Functions
 import { requestPermission, onMessageListener } from './firebase';
 
 // Helper
 const haptic = () => { if (navigator.vibrate) navigator.vibrate(15); };
 
-// --- 🏠 HOME COMPONENT (INTERNAL) ---
+// --- 🏠 HOME COMPONENT (PREMIUM DARK UI) ---
 const Home = () => {
   const navigate = useNavigate();
   const deviceId = getDeviceId();
@@ -33,15 +34,24 @@ const Home = () => {
   const [alerts, setAlerts] = useState([]);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [history, setHistory] = useState([]);
-  const [loading, setLoading] = useState(true);
 
-  // 🎬 1. SPLASH EFFECT
+  // ✅ Splash Screen Logic (Preserved)
+  const [loading, setLoading] = useState(() => {
+      return !sessionStorage.getItem('hb_splash_shown');
+  });
+
+  // 🎬 1. SPLASH EFFECT (Preserved)
   useEffect(() => {
-      const timer = setTimeout(() => setLoading(false), 2200);
-      return () => clearTimeout(timer);
-  }, []);
+      if (loading) {
+          const timer = setTimeout(() => {
+              setLoading(false);
+              sessionStorage.setItem('hb_splash_shown', 'true'); 
+          }, 2200);
+          return () => clearTimeout(timer);
+      }
+  }, [loading]);
 
-  // 🔥 2. NOTIFICATION SYSTEM
+  // 🔥 2. NOTIFICATION SYSTEM (Preserved)
   useEffect(() => {
       const syncToken = async () => {
           const token = await requestPermission();
@@ -80,7 +90,7 @@ const Home = () => {
       setCurrentLang(newLang);
   };
 
-  // 📱 PWA Install Handler
+  // 📱 PWA Install Handler (Preserved)
   useEffect(() => {
     const handler = (e) => { e.preventDefault(); setDeferredPrompt(prev => prev ? prev : e); };
     window.addEventListener('beforeinstallprompt', handler);
@@ -97,7 +107,7 @@ const Home = () => {
 
   const navTo = (path) => { haptic(); navigate(path); };
 
-  // 🔄 Fetch Data
+  // 🔄 Fetch Data (Preserved)
   useEffect(() => {
       const fetchData = async () => {
           const savedHistory = JSON.parse(localStorage.getItem('safebite_history') || '[]');
@@ -132,76 +142,84 @@ const Home = () => {
   if (loading) return <SplashScreen />;
 
   return (
-    // ✅ FIX 1: Removed 'min-h-screen' & 'safe-bottom'. Replaced with 'w-full' so it fits in App scroll.
-    <div className="w-full flex flex-col items-center justify-center p-4 relative bg-brand-bg pt-28 pb-10">
+    // 🌑 PREMIUM DARK CONTAINER
+    <div className="w-full flex flex-col items-center justify-center p-4 relative pt-28 pb-10 min-h-full">
       <TopBar currentLang={currentLang} toggleLang={toggleLang} />
 
-      {/* ALERTS */}
+      {/* 🔔 ALERTS (Dark Glass Mode) */}
       {alerts.length > 0 && (
           <div className="fixed top-20 left-0 w-full z-30 p-2 space-y-2 pointer-events-none safe-top flex flex-col items-center">
               {alerts.map(alert => (
-                  <div key={alert._id} className={`pointer-events-auto w-full max-w-md flex items-start gap-3 p-3 rounded-xl shadow-xl border-l-4 animate-slide-down backdrop-blur-md mx-2 mt-1 ${alert.level === 'emergency' ? 'bg-red-600/95 text-white border-red-900' : alert.level === 'warning' ? 'bg-yellow-100/95 text-yellow-900 border-yellow-500' : 'bg-blue-100/95 text-blue-900 border-blue-500'}`}>
+                  <div key={alert._id} 
+                       className={`pointer-events-auto w-full max-w-md flex items-start gap-3 p-4 rounded-2xl shadow-2xl border-l-4 animate-slide-down backdrop-blur-xl mx-2 mt-1 
+                       ${alert.level === 'emergency' ? 'bg-red-900/80 border-red-500 text-white shadow-red-900/20' : 
+                         alert.level === 'warning' ? 'bg-yellow-900/60 border-yellow-500 text-yellow-100' : 
+                         'bg-blue-900/60 border-blue-500 text-blue-100'}`}>
                       <div className="mt-1 flex-shrink-0">
-                          {alert.level === 'emergency' && <AlertTriangle size={20} className="text-white" />}
-                          {alert.level === 'warning' && <Bell size={20} />}
-                          {alert.level === 'info' && <Info size={20} />}
+                          {alert.level === 'emergency' && <AlertTriangle size={20} className="text-red-400" />}
+                          {alert.level === 'warning' && <Bell size={20} className="text-yellow-400" />}
+                          {alert.level === 'info' && <Info size={20} className="text-blue-400" />}
                       </div>
                       <div>
                           <h4 className="font-bold text-sm uppercase tracking-wide leading-tight">{alert.title}</h4>
-                          <p className="text-xs opacity-90 mt-1 leading-snug">{alert.message}</p>
+                          <p className="text-xs opacity-80 mt-1 leading-snug font-medium">{alert.message}</p>
                       </div>
                   </div>
               ))}
           </div>
       )}
 
-      {/* SCORE CARD */}
-      <div className="w-full max-w-md bg-white p-4 rounded-3xl shadow-sm border border-gray-100 flex items-center justify-between mb-6 transition-transform hover:scale-[1.02]">
-          <div className="flex items-center gap-4">
-            <div className={`p-3 rounded-2xl ${todayScore > 50 ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`}>
-                <Activity size={24} />
+      {/* 📊 SCORE CARD (Glassmorphism HUD) */}
+      <div className="w-full max-w-md bg-white/5 backdrop-blur-xl p-5 rounded-[2rem] shadow-lg border border-white/10 flex items-center justify-between mb-8 transition-transform hover:scale-[1.01] group">
+          <div className="flex items-center gap-5">
+            {/* Glowing Icon Container */}
+            <div className={`p-3.5 rounded-2xl transition-colors ${todayScore > 50 ? 'bg-red-500/20 text-red-400' : 'bg-brand-green/20 text-brand-green'}`}>
+                <Activity size={26} className={todayScore <= 50 ? 'animate-pulse' : ''} />
             </div>
             <div>
-                <p className="text-xs text-gray-400 font-bold uppercase tracking-wider">{currentLang === 'hi' ? 'दैनिक जहर' : "Today's Poison"}</p>
-                <div className="flex items-baseline gap-1">
-                    <p className={`text-3xl font-black ${todayScore > 50 ? 'text-red-600' : 'text-brand-dark'}`}>{todayScore}</p>
-                    <span className="text-gray-300 text-sm font-bold">/100</span>
+                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-1">{currentLang === 'hi' ? 'दैनिक जहर' : "Today's Poison"}</p>
+                <div className="flex items-baseline gap-1.5">
+                    <p className={`text-4xl font-black tracking-tight ${todayScore > 50 ? 'text-red-500' : 'text-white'}`}>{todayScore}</p>
+                    <span className="text-gray-500 text-sm font-bold">/100</span>
                 </div>
             </div>
           </div>
-          <div className={`px-3 py-1 rounded-full text-xs font-bold border ${todayScore > 50 ? 'bg-red-50 text-red-600 border-red-100' : 'bg-green-50 text-green-600 border-green-100'}`}>
+          <div className={`px-4 py-1.5 rounded-full text-[10px] font-black tracking-widest border shadow-lg ${todayScore > 50 ? 'bg-red-500/10 text-red-500 border-red-500/20' : 'bg-brand-green/10 text-brand-green border-brand-green/20'}`}>
               {todayScore > 50 ? 'DANGER' : 'SAFE'}
           </div>
       </div>
 
-      {/* HERO TEXT */}
-      <div className="text-center mb-6">
-        <h1 className="text-4xl font-black text-brand-dark tracking-tighter">
-            {currentLang === 'hi' ? 'नमस्ते' : 'Hello'}, <span className="text-brand-green">User</span>
+      {/* 👋 HERO TEXT (Dark Mode) */}
+      <div className="text-center mb-8">
+        <h1 className="text-4xl font-black text-white tracking-tighter">
+            {currentLang === 'hi' ? 'नमस्ते' : 'Hello'}, <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-green to-emerald-400">User</span>
         </h1>
-        <p className="text-gray-500 mt-2 font-medium">
+        <p className="text-gray-400 mt-2 font-medium text-sm">
             {currentLang === 'hi' ? 'आज आप क्या खा रहे हैं?' : 'What are you eating today?'}
         </p>
       </div>
 
-      {/* HISTORY */}
+      {/* 🕒 HISTORY (Sleek Dark Tiles) */}
       {history.length > 0 && (
-          <div className="w-full max-w-md mb-6 animate-fade-in-up">
-              <div className="flex justify-between items-center mb-3 px-2">
-                  <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1">
-                      <Clock size={12} /> Recent
+          <div className="w-full max-w-md mb-8 animate-fade-in-up">
+              <div className="flex justify-between items-center mb-4 px-2">
+                  <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest flex items-center gap-2">
+                      <Clock size={12} /> Recent Scans
                   </h3>
-                  <button onClick={clearHistory} className="text-[10px] text-red-400 font-bold hover:text-red-600 bg-red-50 px-2 py-1 rounded-md flex items-center gap-1">
+                  <button onClick={clearHistory} className="text-[10px] text-red-400 hover:text-red-300 font-bold bg-red-500/10 hover:bg-red-500/20 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors border border-red-500/10">
                       <Trash2 size={10} /> CLEAR
                   </button>
               </div>
-              <div className="flex gap-3 overflow-x-auto pb-4 px-1 scrollbar-hide snap-x">
+              <div className="flex gap-4 overflow-x-auto pb-4 px-1 scrollbar-hide snap-x">
                   {history.map((item, idx) => (
                       <div key={idx} onClick={() => openHistory(item)} className="snap-start flex-shrink-0 w-20 flex flex-col items-center gap-2 cursor-pointer group">
-                          <div className={`w-16 h-16 rounded-2xl p-0.5 border-2 shadow-sm transition-transform group-active:scale-95 ${item.status === 'RED' ? 'border-red-500' : item.status === 'GREEN' ? 'border-brand-green' : 'border-yellow-500'}`}>
-                              <img src={item.image || "https://placehold.co/50"} className="w-full h-full object-cover rounded-[14px]" alt="Product" />
+                          {/* Image Container with Glow based on status */}
+                          <div className={`w-16 h-16 rounded-2xl p-0.5 border-2 shadow-lg transition-all duration-300 group-active:scale-95 group-hover:shadow-xl 
+                              ${item.status === 'RED' ? 'border-red-500/50 shadow-red-900/20' : 
+                                item.status === 'GREEN' ? 'border-brand-green/50 shadow-green-900/20' : 'border-yellow-500/50 shadow-yellow-900/20'}`}>
+                              <img src={item.image || "https://placehold.co/50"} className="w-full h-full object-cover rounded-[14px] grayscale group-hover:grayscale-0 transition-all" alt="Product" />
                           </div>
-                          <p className="text-[10px] font-bold text-gray-600 truncate w-full text-center leading-tight">
+                          <p className="text-[10px] font-bold text-gray-400 truncate w-full text-center leading-tight group-hover:text-white transition-colors">
                               {item.name ? item.name.split(' ')[0] : 'Unknown'}
                           </p>
                       </div>
@@ -210,44 +228,62 @@ const Home = () => {
           </div>
       )}
 
-      {/* BUTTONS */}
+      {/* 🔘 ACTION BUTTONS (Premium Gradients) */}
       <div className="w-full max-w-md space-y-4 px-2">
-        <button onClick={() => navTo('/scan')} className="w-full bg-brand-dark text-white font-bold py-6 px-6 rounded-3xl shadow-2xl flex items-center justify-between group transition-all transform hover:scale-[1.02] active:scale-95">
-          <div className="flex items-center gap-4">
-              <div className="bg-gray-800 p-3 rounded-2xl group-hover:bg-gray-700 transition-colors">
-                <Scan size={28} className="text-brand-green" />
+        {/* Main Scan Button - The Hero Action */}
+        <button onClick={() => navTo('/scan')} 
+                className="w-full bg-gradient-to-br from-[#1DBF73] to-[#108e55] text-white font-bold py-6 px-6 rounded-[2rem] shadow-[0_10px_30px_-10px_rgba(29,191,115,0.4)] border-t border-white/20 flex items-center justify-between group transition-all transform hover:scale-[1.02] active:scale-95 relative overflow-hidden">
+          
+          {/* Subtle shine effect */}
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000"></div>
+          
+          <div className="flex items-center gap-5 relative z-10">
+              <div className="bg-black/20 p-3.5 rounded-2xl group-hover:bg-black/30 transition-colors backdrop-blur-sm">
+                <Scan size={28} className="text-white" />
               </div>
               <div className="text-left">
-                  <p className="text-lg leading-none">{currentLang === 'hi' ? 'स्कैन शुरू करें' : 'Scan Food'}</p>
-                  <p className="text-xs text-gray-400 font-normal mt-1">Check for toxins & allergies</p>
+                  <p className="text-lg leading-none font-black tracking-tight">{currentLang === 'hi' ? 'स्कैन शुरू करें' : 'Scan Food'}</p>
+                  <p className="text-xs text-green-100 font-medium mt-1.5 opacity-90">Check for toxins & allergies</p>
               </div>
           </div>
-          <div className="bg-white/10 p-2 rounded-full">
+          <div className="bg-black/20 p-2.5 rounded-full backdrop-blur-sm relative z-10 group-hover:rotate-90 transition-transform duration-500">
             <Scan size={16} />
           </div>
         </button>
 
-        <button onClick={() => navTo('/library')} className="w-full bg-white hover:bg-gray-50 text-gray-800 font-bold py-5 px-6 rounded-3xl shadow-sm border border-gray-100 flex items-center justify-between group transition-all active:scale-95">
-          <div className="flex items-center gap-4">
-              <div className="bg-blue-50 p-3 rounded-2xl group-hover:bg-blue-100 transition-colors">
-                <Search size={24} className="text-brand-blue" />
+        {/* Secondary Library Button - Glass */}
+        <button onClick={() => navTo('/library')} 
+                className="w-full bg-white/5 hover:bg-white/10 text-white font-bold py-5 px-6 rounded-[2rem] shadow-lg border border-white/5 flex items-center justify-between group transition-all active:scale-95 backdrop-blur-md">
+          <div className="flex items-center gap-5">
+              <div className="bg-blue-500/10 p-3.5 rounded-2xl group-hover:bg-blue-500/20 transition-colors border border-blue-500/10">
+                <Search size={24} className="text-blue-400" />
               </div>
               <div className="text-left">
-                  <p className="text-lg leading-none">{currentLang === 'hi' ? 'जहर लाइब्रेरी' : 'Poison Library'}</p>
-                  <p className="text-xs text-gray-400 font-normal mt-1">Reverse search ingredients</p>
+                  <p className="text-lg leading-none font-bold tracking-tight">{currentLang === 'hi' ? 'जहर लाइब्रेरी' : 'Poison Library'}</p>
+                  <p className="text-xs text-gray-500 font-medium mt-1.5 group-hover:text-gray-400 transition-colors">Reverse search ingredients</p>
               </div>
           </div>
         </button>
       </div>
       
-      {/* PWA INSTALL */}
+      {/* 📥 PWA INSTALL FLOATING BUTTON */}
       {deferredPrompt && (
-        <button onClick={handleInstallClick} className="fixed bottom-28 right-5 z-50 bg-brand-dark text-white px-5 py-3 rounded-full shadow-2xl flex items-center gap-2 animate-bounce font-bold border border-gray-800 safe-bottom">
+        <button onClick={handleInstallClick} className="fixed bottom-28 right-5 z-50 bg-[#1DBF73] text-black px-6 py-3.5 rounded-full shadow-[0_0_20px_rgba(29,191,115,0.5)] flex items-center gap-2 animate-bounce font-black border border-white/20 safe-bottom">
           <Download size={20} /> Install App
         </button>
       )}
 
-      <p className="mt-4 text-xs font-bold tracking-widest text-gray-300 uppercase">HealthyBite v1.0</p>
+      {/* ✅ NEW FOOTER WITH PRIVACY LINK */}
+      <div className="mt-10 flex flex-col items-center gap-3">
+          <button 
+            onClick={() => navTo('/privacy-policy')} 
+            className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 hover:text-[#1DBF73] transition-colors uppercase tracking-widest border-b border-transparent hover:border-[#1DBF73]"
+          >
+            <Shield size={10} /> Privacy Policy
+          </button>
+          <p className="text-[10px] font-bold tracking-[0.2em] text-gray-700 uppercase">HealthyBite v2.0</p>
+      </div>
+
     </div>
   );
 };
@@ -260,9 +296,9 @@ function App() {
   const isScanPage = location.pathname === '/scan';
 
   return (
-    // ✅ FIX 2: MASTER SCROLL CONTAINER
+    // ✅ FIX 2: MASTER SCROLL CONTAINER (Dark Mode)
     // This locks the body (fixed inset-0) and makes ONLY the inner div scrollable.
-    <div className="fixed inset-0 bg-brand-bg text-sans overflow-hidden flex flex-col">
+    <div className="fixed inset-0 bg-[#0A0A0A] text-sans overflow-hidden flex flex-col">
         
         {/* Scrollable Area */}
         <div className={`flex-1 w-full overflow-y-auto overflow-x-hidden ${isScanPage ? '' : 'pb-36'}`}>
@@ -274,6 +310,7 @@ function App() {
               <Route path="/library" element={<PoisonLibrary />} />
               <Route path="/admin" element={<AdminPanel />} />
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+              <Route path="/about" element={<About />} /> {/* ✅ ADDED ROUTE */}
             </Routes>
         </div>
 
