@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { ShieldCheck, ShieldAlert, AlertTriangle, ArrowLeft, Baby, ChevronDown, ChevronUp, Info, Leaf, ArrowRight, Flag, X, CheckCircle, Plus, Check, Share2, Search, Skull, Zap } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, AlertTriangle, ArrowLeft, Baby, ChevronDown, ChevronUp, Info, Leaf, ArrowRight, Flag, X, CheckCircle, Plus, Check, Share2, Search, Skull, Zap, List } from 'lucide-react';
 import { getRiskIcon } from './utils/iconMap';
 import { getDeviceId } from './utils/device';
 import { getLanguage } from './utils/lang';
 import { translations, translateRisk } from './utils/translations';
-import { getDetoxAdvice } from './utils/detoxHelper'; // ✅ Import Detox Helper
+import { getDetoxAdvice } from './utils/detoxHelper';
 
 const Result = () => {
     const location = useLocation();
@@ -20,6 +20,7 @@ const Result = () => {
 
     const [expandedId, setExpandedId] = useState(null);
     const [showReportModal, setShowReportModal] = useState(false);
+    const [showFullIngredients, setShowFullIngredients] = useState(false); // ✅ Added Missing State
     const [reportIssue, setReportIssue] = useState('Wrong Ingredients');
     const [reportDesc, setReportDesc] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -27,7 +28,7 @@ const Result = () => {
     const [logAdded, setLogAdded] = useState(false);
     const [isReportingMissing, setIsReportingMissing] = useState(false);
 
-    // ✅ FIX: Safe Destructuring (Prevents Black Screen from Library)
+    // ✅ FIX: Safe Destructuring
     const product = location.state?.product || null;
     const alternatives = location.state?.alternatives || [];
     const barcode = location.state?.barcode || 'UNKNOWN';
@@ -38,20 +39,31 @@ const Result = () => {
         harmfulIngredients: [], 
         isChildSafe: true, 
         isEdible: true,
-        healthAlert: null // Personalized Alert from Backend
+        healthAlert: null
     };
 
     const { status, harmfulIngredients, isChildSafe, isEdible, healthAlert } = analysis;
+    const fullIngredientList = product?.ingredients || []; // ✅ Added Missing Variable
+    
     const name = product?.name || "Unknown Product";
     const brand = product?.brand || "Unknown Brand";
 
-    // ✅ Detox Tip Calculation
+    // ✅ Detox Tip
     const detoxTip = getDetoxAdvice(harmfulIngredients);
 
     // Scroll to top
     useEffect(() => { window.scrollTo(0, 0); }, []);
 
-    // --- HANDLE NO DATA (MISSING PRODUCT) ---
+    // --- HELPER: Check if ingredient is harmful ---
+    const getIngredientStatus = (ingName) => {
+        const harmful = harmfulIngredients.find(h => 
+            h.name.toLowerCase() === ingName.toLowerCase() || 
+            ingName.toLowerCase().includes(h.name.toLowerCase())
+        );
+        return harmful ? { isSafe: false, data: harmful } : { isSafe: true };
+    };
+
+    // --- HANDLE NO DATA ---
     if (!product) {
         const handleMissingReport = async () => {
             const lastReportTime = localStorage.getItem('last_missing_report');
@@ -93,36 +105,15 @@ const Result = () => {
     const StatusIcon = theme.icon;
 
     // Handlers
-    const handleLog = async () => {
-        try { await axios.post(`${API_URL}/api/user/log`, { deviceId, barcode: product.barcode }); setLogAdded(true); if(navigator.vibrate) navigator.vibrate(20); } 
-        catch (e) { }
-    };
-
-    const handleShare = async () => {
-        const text = `SafeBite Alert: ${name} is ${theme.label}. Check details on SafeBite App!`;
-        if (navigator.share) await navigator.share({ title: 'SafeBite', text, url: 'https://safebite.app' });
-    };
-
-    const submitReport = async () => {
-        setIsSubmitting(true);
-        try {
-            await axios.post(`${API_URL}/api/report`, { deviceId, barcode: product.barcode, productName: name, issueType: reportIssue, description: reportDesc });
-            setReportSuccess(true);
-            setTimeout(() => { setShowReportModal(false); setReportSuccess(false); setReportDesc(''); }, 2000);
-        } catch (e) { alert("Failed"); }
-        setIsSubmitting(false);
-    };
-
-    // Helper to handle Back navigation logic
-    const handleBack = () => {
-        if (location.state?.fromLibrary) navigate('/library');
-        else navigate(-1);
-    };
+    const handleLog = async () => { try { await axios.post(`${API_URL}/api/user/log`, { deviceId, barcode: product.barcode }); setLogAdded(true); if(navigator.vibrate) navigator.vibrate(20); } catch (e) { } };
+    const handleShare = async () => { if (navigator.share) await navigator.share({ title: 'SafeBite', text: `Check ${name} on SafeBite!`, url: 'https://safebite.app' }); };
+    const submitReport = async () => { setIsSubmitting(true); try { await axios.post(`${API_URL}/api/report`, { deviceId, barcode: product.barcode, productName: name, issueType: reportIssue, description: reportDesc }); setReportSuccess(true); setTimeout(() => { setShowReportModal(false); setReportSuccess(false); }, 2000); } catch (e) { alert("Failed"); } setIsSubmitting(false); };
+    const handleBack = () => { if (location.state?.fromLibrary) navigate('/library'); else navigate(-1); };
 
     return (
         <div className="w-full bg-[#0A0A0A] relative min-h-full pt-20 pb-20 overflow-x-hidden safe-top">
             
-            {/* --- HEADER --- */}
+            {/* HEADER */}
             <div className={`relative ${theme.bg} pb-12 rounded-b-[3rem] border-b ${theme.border} overflow-hidden`}>
                 <div className={`absolute inset-0 bg-gradient-to-b ${theme.gradient} opacity-50`}></div>
                 
@@ -134,16 +125,12 @@ const Result = () => {
 
                 <div className="flex flex-col items-center mt-4 px-6 text-center relative z-10">
                     
-                    {/* 🚨 PERSONALIZED ALERT (Fix for Diabetes/Allergy) */}
+                    {/* Personalized Alert */}
                     {healthAlert && (
                         <div className="mb-6 animate-pulse w-full max-w-xs">
                             <div className="bg-red-900/90 border border-red-500 p-4 rounded-2xl shadow-[0_0_30px_rgba(239,68,68,0.5)] flex flex-col items-center gap-2">
-                                <div className="flex items-center gap-2 text-white font-black text-sm uppercase tracking-wide">
-                                    <Skull size={18} /> Health Hazard
-                                </div>
-                                <p className="text-white text-xs font-bold leading-tight bg-red-500/20 px-3 py-1.5 rounded-lg border border-red-500/30">
-                                    {healthAlert.msg}
-                                </p>
+                                <div className="flex items-center gap-2 text-white font-black text-sm uppercase tracking-wide"><Skull size={18} /> Health Hazard</div>
+                                <p className="text-white text-xs font-bold leading-tight bg-red-500/20 px-3 py-1.5 rounded-lg border border-red-500/30">{healthAlert.msg}</p>
                             </div>
                         </div>
                     )}
@@ -172,61 +159,100 @@ const Result = () => {
                 )}
             </div>
 
-            {/* --- CONTENT --- */}
+            {/* CONTENT */}
             <div className="px-5 -mt-6 relative z-10 space-y-6 max-w-md mx-auto">
                 
-                {/* UGLY TRUTH */}
-                <div className="bg-[#121212] rounded-[2rem] p-6 shadow-2xl border border-white/5">
-                    <div className="flex justify-between items-center mb-5">
-                        <h3 className="font-bold text-white text-lg">{t.uglyTruth}</h3>
-                        <span className="bg-red-500/10 text-red-400 border border-red-500/20 text-[10px] font-black px-2.5 py-1 rounded-lg uppercase">
-                            {harmfulIngredients.length} {t.toxins}
-                        </span>
-                    </div>
-
-                    {/* ✅ DETOX TIP (NEW FEATURE) */}
-                    {detoxTip && status !== 'GREEN' && (
-                        <div className="mb-6 bg-indigo-900/20 border border-indigo-500/30 p-4 rounded-2xl flex gap-3 items-start animate-fade-in-up">
-                            <Zap className="text-indigo-400 shrink-0 mt-0.5" size={18} />
-                            <div>
-                                <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-1">{detoxTip.title}</h4>
-                                <p className="text-gray-400 text-xs leading-snug">{detoxTip.tip}</p>
-                            </div>
+                {/* 1. UGLY TRUTH CARD (Shown when Full List is OFF) */}
+                {!showFullIngredients && (
+                    <div className="bg-[#121212] rounded-[2rem] p-6 shadow-2xl border border-white/5 animate-fade-in">
+                        <div className="flex justify-between items-center mb-5">
+                            <h3 className="font-bold text-white text-lg">{t.uglyTruth}</h3>
+                            <span className="bg-red-500/10 text-red-400 border border-red-500/20 text-[10px] font-black px-2.5 py-1 rounded-lg uppercase">
+                                {harmfulIngredients.length} {t.toxins}
+                            </span>
                         </div>
-                    )}
 
-                    {harmfulIngredients.length > 0 ? (
-                        <div className="space-y-3">
-                            {harmfulIngredients.map((ing, index) => (
-                                <div key={index} onClick={() => setExpandedId(expandedId === index ? null : index)} className={`border rounded-2xl overflow-hidden transition-all ${expandedId === index ? 'bg-white/5 border-white/10' : 'bg-black/40 border-white/5 hover:border-white/10'}`}>
-                                    <div className="p-4 flex items-center gap-3 cursor-pointer">
-                                        <div className="bg-black/50 p-2.5 rounded-xl border border-white/5">
-                                            {getRiskIcon(ing.riskCategory)}
-                                        </div>
-                                        <div className="flex-1">
-                                            <h4 className="font-bold text-gray-200 capitalize text-sm">{ing.name}</h4>
-                                            <p className={`text-[10px] font-bold mt-0.5 uppercase ${theme.text}`}>{translateRisk(ing.riskCategory, lang)}</p>
-                                        </div>
-                                        {expandedId === index ? <ChevronUp size={16} className="text-gray-500"/> : <ChevronDown size={16} className="text-gray-500"/>}
-                                    </div>
-                                    {expandedId === index && (
-                                        <div className="px-4 pb-5 pt-0 text-sm text-gray-400 border-t border-white/5 mt-2 pt-3">
-                                            <p className="leading-relaxed text-xs"><span className="font-bold text-white block mb-1">{t.whyBad}</span> {ing.description}</p>
-                                        </div>
-                                    )}
+                        {detoxTip && status !== 'GREEN' && (
+                            <div className="mb-6 bg-indigo-900/20 border border-indigo-500/30 p-4 rounded-2xl flex gap-3 items-start">
+                                <Zap className="text-indigo-400 shrink-0 mt-0.5" size={18} />
+                                <div>
+                                    <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-1">{detoxTip.title}</h4>
+                                    <p className="text-gray-400 text-xs leading-snug">{detoxTip.tip}</p>
                                 </div>
-                            ))}
+                            </div>
+                        )}
+
+                        {harmfulIngredients.length > 0 ? (
+                            <div className="space-y-3">
+                                {harmfulIngredients.map((ing, index) => (
+                                    <div key={index} onClick={() => setExpandedId(expandedId === index ? null : index)} className={`border rounded-2xl overflow-hidden transition-all ${expandedId === index ? 'bg-white/5 border-white/10' : 'bg-black/40 border-white/5 hover:border-white/10'}`}>
+                                        <div className="p-4 flex items-center gap-3 cursor-pointer">
+                                            <div className="bg-black/50 p-2.5 rounded-xl border border-white/5">
+                                                {getRiskIcon(ing.riskCategory)}
+                                            </div>
+                                            <div className="flex-1">
+                                                <h4 className="font-bold text-gray-200 capitalize text-sm">{ing.name}</h4>
+                                                <p className={`text-[10px] font-bold mt-0.5 uppercase ${theme.text}`}>{translateRisk(ing.riskCategory, lang)}</p>
+                                            </div>
+                                            {expandedId === index ? <ChevronUp size={16} className="text-gray-500"/> : <ChevronDown size={16} className="text-gray-500"/>}
+                                        </div>
+                                        {expandedId === index && (
+                                            <div className="px-4 pb-5 pt-0 text-sm text-gray-400 border-t border-white/5 mt-2 pt-3">
+                                                <p className="leading-relaxed text-xs"><span className="font-bold text-white block mb-1">{t.whyBad}</span> {ing.description}</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-center py-8 bg-green-900/10 rounded-2xl border border-green-500/20 border-dashed">
+                                <ShieldCheck className="mx-auto text-[#1DBF73] mb-2" size={32} />
+                                <p className="text-[#1DBF73] font-bold text-sm">Clean Label! No Toxins Found.</p>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {/* ✅ 2. FULL INGREDIENT BREAKDOWN (Restored Feature) */}
+                {showFullIngredients && (
+                    <div className="bg-[#121212] rounded-[2rem] p-6 shadow-2xl border border-white/5 animate-fade-in">
+                        <div className="flex justify-between items-center mb-5">
+                            <h3 className="font-bold text-white text-lg">Full Ingredients</h3>
+                            <button onClick={() => setShowFullIngredients(false)} className="text-xs text-gray-400 hover:text-white underline">Show Less</button>
                         </div>
-                    ) : (
-                        <div className="text-center py-8 bg-green-900/10 rounded-2xl border border-green-500/20 border-dashed">
-                            <ShieldCheck className="mx-auto text-[#1DBF73] mb-2" size={32} />
-                            <p className="text-[#1DBF73] font-bold text-sm">Clean Label! No Toxins Found.</p>
+                        
+                        <div className="space-y-2">
+                            {fullIngredientList.length > 0 ? fullIngredientList.map((ingName, idx) => {
+                                const { isSafe, data } = getIngredientStatus(ingName);
+                                return (
+                                    <div key={idx} className={`p-3 rounded-xl border flex items-center justify-between ${isSafe ? 'border-green-500/20 bg-green-500/5' : 'border-red-500/20 bg-red-500/5'}`}>
+                                        <div>
+                                            <p className={`text-sm font-bold capitalize ${isSafe ? 'text-gray-200' : 'text-red-300'}`}>{ingName}</p>
+                                            {!isSafe && <p className="text-[10px] text-red-400 uppercase font-bold mt-0.5">{data.riskCategory}</p>}
+                                            {isSafe && <p className="text-[10px] text-green-500 uppercase font-bold mt-0.5">✅ Safe</p>}
+                                        </div>
+                                        {!isSafe && <AlertTriangle size={16} className="text-red-500" />}
+                                        {isSafe && <CheckCircle size={16} className="text-green-500/50" />}
+                                    </div>
+                                );
+                            }) : (
+                                <p className="text-gray-500 text-center text-sm py-4">Ingredient list not available.</p>
+                            )}
                         </div>
-                    )}
-                </div>
+                    </div>
+                )}
+
+                {/* TOGGLE BUTTON */}
+                <button 
+                    onClick={() => setShowFullIngredients(!showFullIngredients)}
+                    className="w-full py-3 bg-white/5 border border-white/10 rounded-xl text-gray-400 text-sm font-bold hover:bg-white/10 transition-all flex items-center justify-center gap-2 mb-4"
+                >
+                    <List size={16} />
+                    {showFullIngredients ? "Hide Full List" : "View All Ingredients"}
+                </button>
 
                 {/* ALTERNATIVES */}
-                {alternatives && alternatives.length > 0 && status !== 'GREEN' && (
+                {!showFullIngredients && alternatives.length > 0 && status !== 'GREEN' && (
                     <div className="animate-fade-in-up">
                         <div className="flex items-center gap-2 mb-4 px-2">
                             <Leaf className="text-[#1DBF73]" size={18} />
