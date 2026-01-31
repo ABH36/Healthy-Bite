@@ -45,7 +45,8 @@ const Scanner = () => {
             if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
 
             try {
-                const response = await axios.get(`${API_URL}/api/products/${decodedText}?deviceId=${deviceId}`);
+                // ✅ FIX: Added '/barcode/' in URL to match Backend Route
+                const response = await axios.get(`${API_URL}/api/products/barcode/${decodedText}?deviceId=${deviceId}`);
                 handleSuccess(decodedText, response.data);
             } catch (err) {
                 console.error("Scan Error:", err);
@@ -93,7 +94,8 @@ const Scanner = () => {
         if (navigator.vibrate) navigator.vibrate(20);
 
         try {
-            const response = await axios.get(`${API_URL}/api/products/${manualCode}?deviceId=${deviceId}`);
+            // ✅ FIX: Added '/barcode/' in Manual Submit URL too
+            const response = await axios.get(`${API_URL}/api/products/barcode/${manualCode}?deviceId=${deviceId}`);
             handleSuccess(manualCode, response.data);
         } catch (err) {
             navigate('/result', { state: { product: null, barcode: manualCode } });
