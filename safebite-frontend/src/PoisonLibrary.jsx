@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react'; // ✅ Added useEffect
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Search, Skull, AlertTriangle, CheckCircle, Database } from 'lucide-react';
@@ -12,6 +12,11 @@ const PoisonLibrary = () => {
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
 
+  // ✅ FIX: Scroll to top immediately when this page opens
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
   const handleSearch = async (e) => {
     e.preventDefault();
     if (!query.trim()) return;
@@ -23,7 +28,6 @@ const PoisonLibrary = () => {
     document.activeElement.blur(); 
 
     try {
-      // ✅ FIX 1: Correct API Path
       const res = await axios.get(`${API_URL}/api/products/search-ingredient?query=${query}`);
       setResults(res.data.data);
     } catch {
