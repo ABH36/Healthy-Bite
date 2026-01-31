@@ -9,7 +9,8 @@ const app = express();
 // ========================
 // SECURITY ARMOR MIDDLEWARES
 // ========================
-const adminFirewall = require("./middlewares/adminFirewall");
+// ✅ FIX: Destructuring added here too
+const { protectAdmin } = require("./middlewares/adminFirewall"); 
 const backupRoutes = require("./routes/backupRoutes");
 
 const ipLimiter = require("./middlewares/ipLimiter");
@@ -42,13 +43,15 @@ const alertRoutes = require("./routes/alertRoutes");
 // ========================
 // ROUTE MOUNTING
 // ========================
-app.use("/api/products", productRoutes);   // 🔥 CRITICAL FIX
+app.use("/api/products", productRoutes);
 app.use("/api/user", userRoutes);
 app.use("/api/report", reportRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/content", contentRoutes);
 app.use("/api/alerts", alertRoutes);
-app.use("/api/backup", adminFirewall, backupRoutes);
+
+// ✅ FIX: Use 'protectAdmin' function here, not the whole object
+app.use("/api/backup", protectAdmin, backupRoutes);
 
 // ========================
 // ROOT CHECK
