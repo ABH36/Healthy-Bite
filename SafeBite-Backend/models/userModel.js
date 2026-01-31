@@ -1,26 +1,33 @@
 const mongoose = require('mongoose');
 
 const userSchema = new mongoose.Schema({
-    deviceId: { type: String, required: true, unique: true, index: true },
-    name: { type: String, default: "Guest User" },
-
-    cmToken: { type: String, default: null },
+    deviceId: { type: String, required: true, unique: true },
     
-    // 🩺 HEALTH PROFILE (The Core Intelligence)
+    name: { type: String, default: "User" }, // For Profile
+    
+    // ✅ NEW: Gamification Fields
+    currentStreak: { type: Number, default: 0 },
+    bestStreak: { type: Number, default: 0 },
+    lastLogDate: { type: String }, // Format: "YYYY-MM-DD" used for date calculation
+
     healthProfile: {
         age: { type: Number },
-        gender: { type: String, enum: ['Male', 'Female', 'Other'] },
-        
-        // 🔧 FIX: Enum removed for AI Scalability
-        conditions: [{ type: String }], 
-
-        // Allergies
-        allergens: [{ type: String }]
+        gender: { type: String },
+        dietType: { type: String, default: 'No Preference' }, // Added from previous step
+        conditions: [String],
+        allergens: [String]
     },
 
+    fcmToken: { type: String },
+
     dailyLog: [{
-        date: { type: String },
-        productsScanned: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
+        date: String, // "YYYY-MM-DD"
+        products: [{
+            barcode: String,
+            name: String,
+            riskScore: Number,
+            time: { type: Date, default: Date.now }
+        }],
         totalPoisonScore: { type: Number, default: 0 }
     }]
 }, {

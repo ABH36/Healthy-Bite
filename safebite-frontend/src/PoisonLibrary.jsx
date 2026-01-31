@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'; // ✅ Added useEffect
+import React, { useState, useEffect } from 'react'; 
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Search, Skull, AlertTriangle, CheckCircle, Database } from 'lucide-react';
@@ -24,8 +24,10 @@ const PoisonLibrary = () => {
     setSearching(true);
     setSearched(false);
     
-    // Mobile Keyboard ko band karne ke liye
-    document.activeElement.blur(); 
+    // Mobile Keyboard ko band karne ke liye (Better UX)
+    if (document.activeElement) {
+        document.activeElement.blur();
+    }
 
     try {
       const res = await axios.get(`${API_URL}/api/products/search-ingredient?query=${query}`);
@@ -103,7 +105,8 @@ const PoisonLibrary = () => {
 
             {/* Product Cards */}
             {results.map(p => (
-                <div key={p._id} onClick={() => navigate('/result', { state: { product: p, barcode: p.barcode } })} 
+                <div key={p._id} 
+                     onClick={() => navigate('/result', { state: { product: p, barcode: p.barcode } })} 
                      className="bg-[#121212] p-4 rounded-2xl border border-white/5 flex gap-4 animate-fade-in-up hover:border-[#1DBF73]/30 transition-all cursor-pointer active:scale-[0.98] group">
                     
                     {/* Image */}

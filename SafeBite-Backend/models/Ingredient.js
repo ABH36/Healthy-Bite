@@ -8,28 +8,40 @@ const ingredientSchema = new mongoose.Schema({
         trim: true,
         lowercase: true 
     }, 
+    
+    // ✅ UPDATE: Enum hata diya taki naye categories (Non-Veg, Doubtful etc.) save ho sakein
     riskCategory: { 
         type: String, 
-        enum: ['Heart Poison', 'Brain Poison', 'Sugar Shock', 'Cancer Linked', 'Hormone Killer', 'Liver/Kidney Damage', 'Safe'],
         required: true
+        // enum: [...] <--- REMOVED THIS LINE
     },
+
     riskLevel: { 
         type: Number, 
         min: 0, 
-        max: 10, 
+        max: 100, // ✅ UPDATE: Range badha di (kyunki naye logic me hum 100 tak score use kar rahe hain)
         required: true 
     },
+
     description: {
         type: String,
         required: true
     },
+
     aliases: [String],
     
-    // 👇 ChatGPT's Suggestion Added
+    // 👇 Existing Child Logic
     childUnsafe: { 
         type: Boolean, 
         default: false 
+    },
+
+    // ✅ NEW: Future Proofing for Non-Veg Logic
+    isVegetarian: {
+        type: Boolean,
+        default: true
     }
+
 }, {
     timestamps: true
 });
