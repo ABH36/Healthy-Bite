@@ -1,10 +1,15 @@
 const { calculateRisk } = require('../utils/riskEngine');
+const User = require('../models/userModel'); // ✅ Added: To fetch user preferences
 
 // @desc    Analyze ingredients list for safety
 // @route   POST /api/analyze
 const analyzeIngredients = async (req, res) => {
     try {
-        const { ingredients } = req.body;
+        // ✅ UPDATE: 'category' bhi le sakte hain (Non-edible check ke liye)
+        const { ingredients, category } = req.body;
+        
+        // ✅ UPDATE: Device ID header se nikalo
+        const deviceId = req.headers['x-device-id'];
 
         if (!ingredients || ingredients.length === 0) {
             return res.status(400).json({ message: "Please provide an ingredient list." });
@@ -15,8 +20,15 @@ const analyzeIngredients = async (req, res) => {
             return res.status(400).json({ message: "Too many ingredients. Please scan a valid product." });
         }
 
-        // Logic ab riskEngine se aayega
-        const analysisResult = await calculateRisk(ingredients);
+        // 1. Fetch User Profile (For Diabetes, Allergy, Diet checks)
+        let userProfile = null;
+        if (deviceId) {
+            userProfile = await User.findOne({ deviceId });
+        }
+
+        // 2. Pass User Profile & Category to Risk Engine
+        // Ab ye personalized result dega (Red alerts for specific diseases)
+        const analysisResult = await calculateRisk(ingredients, userProfile, category);
 
         res.json({
             success: true,
@@ -24,7 +36,8 @@ const analyzeIngredients = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(500).json({ message: error.message });
+        console.error("Analysis Error:", error);
+        res.status(500).json({ message: "Server Error" });
     }
 };
 

@@ -29,13 +29,14 @@ const productSchema = new mongoose.Schema({
         harmfulIngredients: [{
             name: String,
             riskCategory: String,
-            description: String
+            description: String,
+            riskLevel: { type: Number, default: 0 } // ✅ ADDED: Taaki individual ingredient ka score bhi save rahe
         }],
         
-        // ✅ NEW: Specific flags for UI
+        // ✅ UI Flags
         isChildSafe: { type: Boolean, default: true },
-        isEdible: { type: Boolean, default: true }, // For Soap/Shampoo logic
-        isVegetarian: { type: Boolean, default: true }, // For E-code logic
+        isEdible: { type: Boolean, default: true }, 
+        isVegetarian: { type: Boolean, default: true },
 
         cachedAt: { type: Date, default: Date.now }
     }

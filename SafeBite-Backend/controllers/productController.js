@@ -52,19 +52,48 @@ const getProductByBarcode = async (req, res) => {
         // SCENARIO 1: LOCAL DB MATCH
         // -----------------------
         if (product) {
-            console.log("✅ Local DB Hit:", product.name);
             
-            // Re-calculate risk on the fly for personalization (Diabetes/Allergy)
+            // ✅ DYNAMIC PERSONALIZATION LOGIC (The Fix)
+            
+            // Step 1: Run Risk Engine with User Profile
             const personalizedAnalysis = await calculateRisk(product.ingredients, userProfile, product.category);
             
+            // Step 2: Merge Logic
+            let finalAnalysis = { ...product.analysis }; // Start with DB analysis
+
+            // Step 3: Check for Personal Overrides
+            if (personalizedAnalysis.healthAlert || personalizedAnalysis.status === 'RED') {
+                // FORCE RED if Personal Risk Found
+                finalAnalysis.status = 'RED';
+                finalAnalysis.healthAlert = personalizedAnalysis.healthAlert;
+                finalAnalysis.totalRiskScore = Math.max(product.analysis.totalRiskScore, personalizedAnalysis.totalRiskScore);
+                
+                // Merge ingredients (DB + Personal) to show full picture
+                const combinedIngredients = [...product.analysis.harmfulIngredients];
+                personalizedAnalysis.harmfulIngredients.forEach(pItem => {
+                    // Avoid duplicates based on name
+                    if (!combinedIngredients.some(dItem => dItem.name === pItem.name)) {
+                        combinedIngredients.push(pItem);
+                    }
+                });
+                finalAnalysis.harmfulIngredients = combinedIngredients;
+            } else {
+                // If User is Normal/Safe, keep DB Status
+                // BUT, ensure isChildSafe flag respects the personal calculation logic
+                if (personalizedAnalysis.isChildSafe === false) {
+                    finalAnalysis.isChildSafe = false;
+                }
+            }
+            
+            // Alternatives Logic
             alternatives = await findBetterAlternatives(
                 product.category, 
-                personalizedAnalysis.status, 
+                finalAnalysis.status, 
                 product.brand 
             );
 
             const responseData = product.toObject();
-            responseData.analysis = personalizedAnalysis; // Override static analysis with personalized one
+            responseData.analysis = finalAnalysis; // Send dynamic analysis
 
             return res.json({
                 success: true,
@@ -101,7 +130,6 @@ const getProductByBarcode = async (req, res) => {
 
             let mainCategory = "Snacks";
             if (externalData.categories) {
-                // Pick the most relevant category (usually the last specific one)
                 const cats = externalData.categories.split(',');
                 mainCategory = cats[cats.length - 1].trim(); 
             }
@@ -117,6 +145,7 @@ const getProductByBarcode = async (req, res) => {
             };
 
             if (ingredientsArray.length > 0) {
+                // Generic check (no profile)
                 standardAnalysis = await calculateRisk(ingredientsArray, null, mainCategory);
             } else {
                 standardAnalysis.message = "Ingredients list not found in database, verify manually.";
@@ -126,10 +155,11 @@ const getProductByBarcode = async (req, res) => {
             // 2. Personalized Analysis (For Immediate Response)
             let personalizedAnalysis = standardAnalysis;
             if (ingredientsArray.length > 0) {
+                // Specific check (with profile)
                 personalizedAnalysis = await calculateRisk(ingredientsArray, userProfile, mainCategory);
             }
 
-            // 💾 SAVE TO DB
+            // 💾 SAVE TO DB (Store generic analysis)
             const newProduct = await Product.create({
                 barcode: barcode,
                 name: externalData.product_name || "Unknown Product",
@@ -137,7 +167,7 @@ const getProductByBarcode = async (req, res) => {
                 image: externalData.image_url || externalData.image_front_url || "",
                 category: mainCategory,
                 ingredients: ingredientsArray,
-                analysis: standardAnalysis // Save the generic analysis to DB
+                analysis: standardAnalysis 
             });
 
             console.log("💾 Saved new product from API:", newProduct.name);
@@ -149,7 +179,7 @@ const getProductByBarcode = async (req, res) => {
             );
 
             const responseData = newProduct.toObject();
-            responseData.analysis = personalizedAnalysis; // Send personalized data to frontend
+            responseData.analysis = personalizedAnalysis; // Send personalized data
 
             return res.json({
                 success: true,
@@ -201,7 +231,7 @@ const addProduct = async (req, res) => {
                 harmfulIngredients: [],
                 isChildSafe: score < 30,
                 isEdible: isEdible,
-                isVegetarian: true, // Admin can update this manually later if needed
+                isVegetarian: true,
                 cachedAt: new Date()
             }
         });
@@ -222,9 +252,10 @@ const searchByIngredient = async (req, res) => {
         const { query } = req.query;
         if (!query) return res.status(400).json({ message: "Ingredient required." });
 
+        // ✅ FIX: Added 'analysis.harmfulIngredients' to prevent Black Screen on frontend
         const products = await Product.find({
             ingredients: { $regex: query, $options: 'i' }
-        }).select('name brand image analysis.totalRiskScore analysis.status ingredients category description'); // Added category & description
+        }).select('name brand image analysis.totalRiskScore analysis.status analysis.harmfulIngredients ingredients category description'); 
 
         res.json({ success: true, count: products.length, data: products });
     } catch (err) {

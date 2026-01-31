@@ -106,7 +106,13 @@ const PoisonLibrary = () => {
             {/* Product Cards */}
             {results.map(p => (
                 <div key={p._id} 
-                     onClick={() => navigate('/result', { state: { product: p, barcode: p.barcode } })} 
+                     onClick={() => navigate('/result', { 
+                         state: { 
+                             product: p, 
+                             barcode: p.barcode,
+                             fromLibrary: true // ✅ FIX: Navigation context fix
+                         } 
+                     })} 
                      className="bg-[#121212] p-4 rounded-2xl border border-white/5 flex gap-4 animate-fade-in-up hover:border-[#1DBF73]/30 transition-all cursor-pointer active:scale-[0.98] group">
                     
                     {/* Image */}
