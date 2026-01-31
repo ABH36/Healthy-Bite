@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UserCircle, Languages } from 'lucide-react';
+import { UserCircle, Languages, Bell } from 'lucide-react'; // ✅ Added Bell Icon
 
 const TopBar = ({ currentLang, toggleLang }) => {
     const navigate = useNavigate();
@@ -14,14 +14,14 @@ const TopBar = ({ currentLang, toggleLang }) => {
                 
                 {/* LEFT: BRANDING */}
                 <div className="flex items-center gap-3 group cursor-pointer" onClick={() => navigate('/')}>
-                    
-                    {/* ✅ UPDATED: Box Removed. Logo is bigger and spins directly */}
-                    <img 
-                        src="/logo.png" 
-                        alt="Logo" 
-                        className="w-9 h-9 object-contain drop-shadow-md transform transition-transform duration-700 group-hover:rotate-[360deg]" 
-                    />
-
+                    <div className="bg-white/5 border border-white/5 p-2 rounded-xl shadow-lg transform transition-transform duration-700 group-hover:rotate-[360deg] group-hover:bg-brand-green/10">
+                        {/* ✅ UPDATED: Replaced Icon with Custom Logo */}
+                        <img 
+                            src="/logo.png" 
+                            alt="Logo" 
+                            className="w-5 h-5 object-contain" 
+                        />
+                    </div>
                     <div>
                         <h1 className="text-lg font-black text-white tracking-tight leading-none">
                             Healthy<span className="text-transparent bg-clip-text bg-gradient-to-r from-[#1DBF73] to-[#059669]">Bite</span>
@@ -35,6 +35,16 @@ const TopBar = ({ currentLang, toggleLang }) => {
                 {/* RIGHT: CONTROLS */}
                 <div className="flex items-center gap-2">
                     
+                    {/* ✅ NEW: Notification Bell with Red Dot */}
+                    <button 
+                        onClick={() => navigate('/alerts')} // Alerts page par le jayega
+                        className="relative bg-white/5 hover:bg-white/10 text-gray-200 p-2 rounded-xl transition-all active:scale-95 border border-white/5"
+                    >
+                        <Bell size={18} />
+                        {/* Red Dot (Pulse Animation) */}
+                        <span className="absolute top-1.5 right-2 w-2 h-2 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)]"></span>
+                    </button>
+
                     {/* Language Toggle */}
                     <button 
                         onClick={toggleLang}

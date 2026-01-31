@@ -24,7 +24,15 @@ const findBetterAlternatives = async (category, currentStatus, currentBrand) => 
 // ---------------------------------------------
 const getProductByBarcode = async (req, res) => {
     const { barcode } = req.params;
-    const deviceId = req.headers['x-device-id']; 
+    
+    // ✅ FIX: Robust Device ID Extraction (Check Headers AND Query)
+    let deviceId = req.headers['x-device-id'] || req.query.deviceId;
+    
+    // Clean string ("undefined" or "null" string ko null bana do)
+    if (deviceId === 'undefined' || deviceId === 'null') deviceId = null;
+    if (deviceId) deviceId = deviceId.trim();
+
+    console.log(`🔍 SCAN Request: Barcode=${barcode}, DeviceID=${deviceId}`);
 
     try {
         if (!/^[0-9]{8,14}$/.test(barcode)) {
@@ -35,6 +43,9 @@ const getProductByBarcode = async (req, res) => {
         let userProfile = null;
         if (deviceId) {
             userProfile = await User.findOne({ deviceId });
+            if (userProfile) {
+                console.log(`👤 User Loaded: ${userProfile.name || 'Guest'} (Conditions: ${userProfile.healthProfile?.conditions?.length})`);
+            }
         }
 
         const cleanBarcode = barcode.trim();
@@ -52,34 +63,37 @@ const getProductByBarcode = async (req, res) => {
         // SCENARIO 1: LOCAL DB MATCH
         // -----------------------
         if (product) {
+            console.log(`✅ DB Hit: ${product.name}`);
             
-            // ✅ DYNAMIC PERSONALIZATION LOGIC (The Fix)
+            // ✅ DYNAMIC PERSONALIZATION LOGIC
             
             // Step 1: Run Risk Engine with User Profile
             const personalizedAnalysis = await calculateRisk(product.ingredients, userProfile, product.category);
             
             // Step 2: Merge Logic
-            let finalAnalysis = { ...product.analysis }; // Start with DB analysis
+            let finalAnalysis = { 
+                ...product.analysis,
+                harmfulIngredients: [...product.analysis.harmfulIngredients] // Clone array
+            }; 
 
             // Step 3: Check for Personal Overrides
             if (personalizedAnalysis.healthAlert || personalizedAnalysis.status === 'RED') {
+                console.log(`🚨 Personal Risk Detected: ${personalizedAnalysis.healthAlert?.msg}`);
+                
                 // FORCE RED if Personal Risk Found
                 finalAnalysis.status = 'RED';
                 finalAnalysis.healthAlert = personalizedAnalysis.healthAlert;
                 finalAnalysis.totalRiskScore = Math.max(product.analysis.totalRiskScore, personalizedAnalysis.totalRiskScore);
                 
                 // Merge ingredients (DB + Personal) to show full picture
-                const combinedIngredients = [...product.analysis.harmfulIngredients];
                 personalizedAnalysis.harmfulIngredients.forEach(pItem => {
                     // Avoid duplicates based on name
-                    if (!combinedIngredients.some(dItem => dItem.name === pItem.name)) {
-                        combinedIngredients.push(pItem);
+                    if (!finalAnalysis.harmfulIngredients.some(dItem => dItem.name === pItem.name)) {
+                        finalAnalysis.harmfulIngredients.push(pItem);
                     }
                 });
-                finalAnalysis.harmfulIngredients = combinedIngredients;
             } else {
-                // If User is Normal/Safe, keep DB Status
-                // BUT, ensure isChildSafe flag respects the personal calculation logic
+                // If User is Normal/Safe, keep DB Status but respect Child Safe flag
                 if (personalizedAnalysis.isChildSafe === false) {
                     finalAnalysis.isChildSafe = false;
                 }
@@ -134,7 +148,7 @@ const getProductByBarcode = async (req, res) => {
                 mainCategory = cats[cats.length - 1].trim(); 
             }
 
-            // 1. Standard Analysis (Base)
+            // 1. Generic Analysis (Base)
             let standardAnalysis = {
                 status: 'SAFE',
                 totalRiskScore: 0,
@@ -144,8 +158,8 @@ const getProductByBarcode = async (req, res) => {
                 isVegetarian: true
             };
 
+            // Generic Risk Calc (No User)
             if (ingredientsArray.length > 0) {
-                // Generic check (no profile)
                 standardAnalysis = await calculateRisk(ingredientsArray, null, mainCategory);
             } else {
                 standardAnalysis.message = "Ingredients list not found in database, verify manually.";
@@ -155,11 +169,11 @@ const getProductByBarcode = async (req, res) => {
             // 2. Personalized Analysis (For Immediate Response)
             let personalizedAnalysis = standardAnalysis;
             if (ingredientsArray.length > 0) {
-                // Specific check (with profile)
+                // Personal Risk Calc (With User)
                 personalizedAnalysis = await calculateRisk(ingredientsArray, userProfile, mainCategory);
             }
 
-            // 💾 SAVE TO DB (Store generic analysis)
+            // 💾 SAVE TO DB (Save the Generic Analysis)
             const newProduct = await Product.create({
                 barcode: barcode,
                 name: externalData.product_name || "Unknown Product",
@@ -179,7 +193,7 @@ const getProductByBarcode = async (req, res) => {
             );
 
             const responseData = newProduct.toObject();
-            responseData.analysis = personalizedAnalysis; // Send personalized data
+            responseData.analysis = personalizedAnalysis; // Send personalized data to frontend
 
             return res.json({
                 success: true,
@@ -231,7 +245,7 @@ const addProduct = async (req, res) => {
                 harmfulIngredients: [],
                 isChildSafe: score < 30,
                 isEdible: isEdible,
-                isVegetarian: true,
+                isVegetarian: true, 
                 cachedAt: new Date()
             }
         });
@@ -250,14 +264,47 @@ const addProduct = async (req, res) => {
 const searchByIngredient = async (req, res) => {
     try {
         const { query } = req.query;
+        // ✅ FIX: Extract Device ID here too for Library Personalization
+        let deviceId = req.headers['x-device-id'] || req.query.deviceId;
+        if (deviceId === 'undefined' || deviceId === 'null') deviceId = null;
+
         if (!query) return res.status(400).json({ message: "Ingredient required." });
 
-        // ✅ FIX: Added 'analysis.harmfulIngredients' to prevent Black Screen on frontend
+        // Fetch User
+        let userProfile = null;
+        if (deviceId) {
+            userProfile = await User.findOne({ deviceId });
+        }
+
+        // Get Products (Generic DB Data)
         const products = await Product.find({
             ingredients: { $regex: query, $options: 'i' }
-        }).select('name brand image analysis.totalRiskScore analysis.status analysis.harmfulIngredients ingredients category description'); 
+        }).select('name brand image analysis.totalRiskScore analysis.status analysis.harmfulIngredients ingredients category description barcode'); 
 
-        res.json({ success: true, count: products.length, data: products });
+        // ✅ FIX: Re-Calculate Risk for Search Results based on Profile
+        // This ensures the library shows RED if the user has Diabetes, even if DB says GREEN
+        const personalizedProducts = await Promise.all(products.map(async (p) => {
+            const pObj = p.toObject();
+            
+            // Run risk engine
+            const personalCheck = await calculateRisk(p.ingredients, userProfile, p.category);
+
+            if (personalCheck.healthAlert || personalCheck.status === 'RED') {
+                pObj.analysis.status = 'RED';
+                pObj.analysis.healthAlert = personalCheck.healthAlert;
+                
+                // Merge harmful ingredients
+                const combined = [...p.analysis.harmfulIngredients];
+                personalCheck.harmfulIngredients.forEach(pi => {
+                    if (!combined.some(ci => ci.name === pi.name)) combined.push(pi);
+                });
+                pObj.analysis.harmfulIngredients = combined;
+            }
+            
+            return pObj;
+        }));
+
+        res.json({ success: true, count: personalizedProducts.length, data: personalizedProducts });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: "Server Error" });
