@@ -14,14 +14,14 @@ const TopBar = ({ currentLang, toggleLang }) => {
                 
                 {/* LEFT: BRANDING */}
                 <div className="flex items-center gap-3 group cursor-pointer" onClick={() => navigate('/')}>
-                    <div className="bg-white/5 border border-white/5 p-2 rounded-xl shadow-lg transform transition-transform duration-700 group-hover:rotate-[360deg] group-hover:bg-brand-green/10">
-                        {/* ✅ UPDATED: Replaced Icon with Custom Logo */}
-                        <img 
-                            src="/logo.png" 
-                            alt="Logo" 
-                            className="w-5 h-5 object-contain" 
-                        />
-                    </div>
+                    
+                    {/* ✅ UPDATED: Box Removed. Logo is bigger and spins directly */}
+                    <img 
+                        src="/logo.png" 
+                        alt="Logo" 
+                        className="w-9 h-9 object-contain drop-shadow-md transform transition-transform duration-700 group-hover:rotate-[360deg]" 
+                    />
+
                     <div>
                         <h1 className="text-lg font-black text-white tracking-tight leading-none">
                             Healthy<span className="text-transparent bg-clip-text bg-gradient-to-r from-[#1DBF73] to-[#059669]">Bite</span>
