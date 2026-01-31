@@ -13,11 +13,15 @@ const HealthProfile = () => {
         name: '',
         age: '', 
         gender: 'Male',
+        dietType: 'No Preference', // ✅ Added: Needed for Non-Veg Logic
         conditions: [],
         allergens: []
     });
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+
+    // ✅ NEW: Secret Tap Counter for Admin
+    const [secretTaps, setSecretTaps] = useState(0);
 
     const conditionsList = ['Diabetes', 'Hypertension', 'Heart Disease', 'Kidney Issue', 'High Cholesterol'];
     const allergensList = ['Peanuts', 'Dairy', 'Gluten', 'Soy', 'Shellfish'];
@@ -32,6 +36,7 @@ const HealthProfile = () => {
                     name: data.name || '',
                     age: data.healthProfile?.age || '',
                     gender: data.healthProfile?.gender || 'Male',
+                    dietType: data.healthProfile?.dietType || 'No Preference', // ✅ Load Diet Preference
                     conditions: data.healthProfile?.conditions || [],
                     allergens: data.healthProfile?.allergens || []
                 });
@@ -54,6 +59,19 @@ const HealthProfile = () => {
                 return { ...prev, [listType]: [...list, item] }; 
             }
         });
+    };
+
+    // ✅ NEW: Handle Secret Admin Tap (5 Taps = Admin Access)
+    const handleSecretAdmin = () => {
+        const newCount = secretTaps + 1;
+        if (newCount >= 5) {
+            if (confirm("🔐 Enter Admin Panel?")) {
+                navigate('/admin');
+            }
+            setSecretTaps(0);
+        } else {
+            setSecretTaps(newCount);
+        }
     };
 
     // Handle Submit
@@ -102,7 +120,12 @@ const HealthProfile = () => {
                 
                 {/* Basic Info Card */}
                 <div className="bg-[#121212] p-6 rounded-[2rem] shadow-xl border border-white/5">
-                    <div className="flex items-center gap-3 text-blue-400 font-bold mb-6">
+                    
+                    {/* 👇 SECRET CLICK HERE: 5 Times Tap on "Basic Details" */}
+                    <div 
+                        onClick={handleSecretAdmin}
+                        className="flex items-center gap-3 text-blue-400 font-bold mb-6 cursor-pointer select-none active:scale-95 transition-transform"
+                    >
                         <div className="bg-blue-500/10 p-2 rounded-lg">
                             <User size={20} />
                         </div>
@@ -140,13 +163,30 @@ const HealthProfile = () => {
                                         onChange={(e) => setFormData({...formData, gender: e.target.value})}
                                         className="w-full p-4 bg-black border border-white/10 rounded-2xl text-white outline-none focus:border-blue-500/50 focus:bg-white/5 transition-all appearance-none"
                                     >
-                                        {/* ✅ FIX: Added black background to options for visibility */}
                                         <option className="bg-[#121212] text-white">Male</option>
                                         <option className="bg-[#121212] text-white">Female</option>
                                         <option className="bg-[#121212] text-white">Other</option>
                                     </select>
                                     <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">▼</div>
                                 </div>
+                            </div>
+                        </div>
+
+                        {/* ✅ NEW: Diet Preference Dropdown */}
+                        <div>
+                            <label className="text-[10px] text-gray-500 font-bold uppercase tracking-widest ml-1 mb-1.5 block">Diet Preference</label>
+                            <div className="relative">
+                                <select 
+                                    value={formData.dietType}
+                                    onChange={(e) => setFormData({...formData, dietType: e.target.value})}
+                                    className="w-full p-4 bg-black border border-white/10 rounded-2xl text-white outline-none focus:border-green-500/50 focus:bg-white/5 transition-all appearance-none"
+                                >
+                                    <option className="bg-[#121212] text-white" value="No Preference">No Preference</option>
+                                    <option className="bg-[#121212] text-white" value="Vegetarian">Pure Vegetarian</option>
+                                    <option className="bg-[#121212] text-white" value="Jain">Jain (No Onion/Garlic/Root Veg)</option>
+                                    <option className="bg-[#121212] text-white" value="Vegan">Vegan (No Dairy)</option>
+                                </select>
+                                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-500">▼</div>
                             </div>
                         </div>
                     </div>
