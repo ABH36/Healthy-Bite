@@ -2,20 +2,20 @@ const Ingredient = require('../models/Ingredient');
 
 // 🩺 MEDICAL RULE BOOK (Existing)
 const conditionRules = {
-    'Diabetes': ['sugar', 'glucose', 'fructose', 'sucrose', 'corn syrup', 'maltodextrin', 'dextrose', 'honey', 'jaggery', 'added sugar', 'carbohydrate', 'sweetener'],
-    'Hypertension': ['salt', 'sodium', 'baking soda', 'monosodium glutamate', 'msg', 'sodium benzoate'],
-    'Heart Disease': ['palm oil', 'palmolein', 'hydrogenated', 'trans fat', 'margarine', 'butter', 'ghee', 'cholesterol', 'red meat'],
-    'High Cholesterol': ['palm oil', 'palmolein', 'red meat', 'butter', 'cheese', 'ghee', 'vanaspati'],
+    'Diabetes': ['sugar', 'glucose', 'fructose', 'sucrose', 'corn syrup', 'maltodextrin', 'dextrose', 'honey', 'jaggery', 'added sugar', 'carbohydrate', 'sweetener', 'molasses', 'invert sugar'],
+    'Hypertension': ['salt', 'sodium', 'baking soda', 'monosodium glutamate', 'msg', 'sodium benzoate', 'baking powder'],
+    'Heart Disease': ['palm oil', 'palmolein', 'hydrogenated', 'trans fat', 'margarine', 'butter', 'ghee', 'cholesterol', 'red meat', 'beef', 'pork'],
+    'High Cholesterol': ['palm oil', 'palmolein', 'red meat', 'butter', 'cheese', 'ghee', 'vanaspati', 'coconut oil'],
     'Kidney Issue': ['salt', 'sodium', 'potassium', 'protein isolate', 'phosphorus']
 };
 
 // ☠️ ALLERGEN SYNONYMS (Existing)
 const allergenMap = {
   'peanuts': ['peanut','groundnut','arachis'],
-  'milk': ['milk','dairy','lactose','whey','casein', 'cream', 'butter', 'ghee', 'cheese'],
-  'gluten': ['wheat','maida','barley','rye','malt', 'atta', 'semolina', 'rava', 'flour'],
-  'soy': ['soy','soya','soybean', 'tofu', 'lecithin'],
-  'shellfish': ['shrimp','prawn','crab','lobster', 'clam', 'mussel', 'oyster'],
+  'milk': ['milk','dairy','lactose','whey','casein', 'cream', 'butter', 'ghee', 'cheese', 'curd', 'yogurt'],
+  'gluten': ['wheat','maida','barley','rye','malt', 'atta', 'semolina', 'rava', 'flour', 'bread', 'biscuit'],
+  'soy': ['soy','soya','soybean', 'tofu', 'lecithin', 'edamame'],
+  'shellfish': ['shrimp','prawn','crab','lobster', 'clam', 'mussel', 'oyster', 'squid'],
   'dairy': ['milk','dairy','lactose','whey','casein', 'cream', 'butter']
 };
 
@@ -23,7 +23,7 @@ const allergenMap = {
 const childStrictRules = ['caffeine', 'alcohol', 'energy drink', 'saccharin', 'aspartame', 'coffee', 'espresso', 'guarana', 'taurine'];
 
 // 🥩 HIDDEN NON-VEG E-CODES (New Feature)
-const nonVegCodes = ['e120', 'e441', 'e542', 'e631', 'e901', 'e904', 'e1000', 'gelatin', 'shellac', 'carmine'];
+const nonVegCodes = ['e120', 'e441', 'e542', 'e631', 'e901', 'e904', 'e1000', 'gelatin', 'shellac', 'carmine', 'cochineal'];
 
 // 🧴 NON-EDIBLE CATEGORIES (New Feature)
 const nonEdibleKeywords = ['soap', 'shampoo', 'detergent', 'cleaner', 'powder', 'cosmetic', 'toothpaste', 'lotion', 'face wash', 'scrub', 'balm', 'spray', 'repellent', 'sanitizer', 'handwash', 'harpic', 'domex', 'lizol'];
@@ -40,7 +40,7 @@ const calculateRisk = async (ingredientsList, userProfile = null, category = "")
 
     if (!ingredientsList || ingredientsList.length === 0) {
         return { 
-            status: "GREEN", 
+            status: "SAFE", 
             totalRiskScore: 0, 
             isChildSafe: true, 
             isEdible: isEdible,
@@ -51,19 +51,27 @@ const calculateRisk = async (ingredientsList, userProfile = null, category = "")
     }
 
     const productIngredients = ingredientsList.map(item => item.toLowerCase().trim());
-    const allHarmful = await Ingredient.find({});
+    
+    // Fetch detailed info from DB
+    const allHarmful = await Ingredient.find({
+        $or: [
+            { name: { $in: productIngredients } },
+            { aliases: { $in: productIngredients } }
+        ]
+    });
 
     let totalRiskScore = 0;
     let isChildSafe = true;
-    let isVegetarian = true; // Default veg until proven guilty
+    let isVegetarian = true; 
+    let status = "GREEN"; // Default Start
     
     const flaggedIngredients = [];
 
+    // 🚨 FLAGS for Strict Overrides
     let personalizedRiskFound = false;
-    let allergenFound = false;
-    let childDangerFound = false;
+    let healthAlert = null; // New Object for Frontend Popup
 
-    // --- A. NON-VEG CHECK (E-Codes) ---
+    // --- A. NON-VEG CHECK (E-Codes & DB) ---
     productIngredients.forEach(ing => {
         if (nonVegCodes.some(code => ing.includes(code))) {
             isVegetarian = false;
@@ -72,24 +80,27 @@ const calculateRisk = async (ingredientsList, userProfile = null, category = "")
                 riskCategory: "Non-Veg Additive",
                 riskLevel: 5,
                 description: "Contains animal-derived additives (e.g., insects or bones).",
-                childUnsafe: false,
-                isPersonalized: false
+                childUnsafe: false
             });
         }
     });
 
-    // --- B. PERSONALIZED CHECKS ---
+    // --- B. PERSONALIZED CHECKS (Strict Mode) ---
     if (userProfile && userProfile.healthProfile) {
         const { conditions, allergens, age, dietType } = userProfile.healthProfile;
 
-        // 1. Diet Check (If User is Pure Veg/Jain)
-        if (dietType && (dietType === 'Vegetarian' || dietType === 'Jain') && !isVegetarian) {
-            totalRiskScore += 100; // Immediate Red Flag for Diet Violation
+        // 1. Diet Check (Veg/Jain vs Non-Veg)
+        if (dietType && (dietType === 'Vegetarian' || dietType === 'Jain' || dietType === 'Vegan') && !isVegetarian) {
+            totalRiskScore += 100;
             personalizedRiskFound = true;
+            status = 'RED'; // Force Red
+            healthAlert = { type: 'DIET', msg: `Violation: Contains Non-Veg Ingredients` };
         }
 
+        // 2. Loop Ingredients for Health Matches
         productIngredients.forEach(ing => {
-            // 2. ALLERGY CHECK
+            
+            // a. ALLERGY CHECK
             if (allergens && allergens.length > 0) {
                 allergens.forEach(allergen => {
                     const keywords = allergenMap[allergen.toLowerCase()] || [allergen.toLowerCase()];
@@ -97,113 +108,112 @@ const calculateRisk = async (ingredientsList, userProfile = null, category = "")
                         flaggedIngredients.push({
                             name: ing,
                             riskCategory: "ALLERGY ALERT",
-                            riskLevel: 100, // Instant RED
+                            riskLevel: 100,
                             description: `⚠️ Contains ${allergen}. Deadly for you!`,
-                            childUnsafe: true,
-                            isPersonalized: true
+                            childUnsafe: true
                         });
                         totalRiskScore += 100;
-                        allergenFound = true;
+                        personalizedRiskFound = true;
+                        status = 'RED'; // Force Red
+                        healthAlert = { type: 'ALLERGY', msg: `ALLERGY ALERT: Contains ${ing}` };
                     }
                 });
             }
 
-            // 3. DISEASE CONDITION CHECK (Diabetes, BP, etc.)
+            // b. DISEASE CONDITION CHECK (Diabetes, BP, etc.)
             if (conditions && conditions.length > 0) {
                 conditions.forEach(cond => {
                     const badWords = conditionRules[cond] || [];
-                    badWords.forEach(bad => {
-                        if (ing.includes(bad)) {
-                            // Prevent duplicate flagging
-                            if (!flaggedIngredients.find(f => f.name === ing && f.riskCategory.includes(cond))) {
-                                flaggedIngredients.push({
-                                    name: ing,
-                                    riskCategory: `${cond} Risk`,
-                                    riskLevel: 50, // HIGH Penalty for health condition mismatch
-                                    description: `⚠️ Dangerous for your ${cond}.`,
-                                    childUnsafe: false,
-                                    isPersonalized: true
-                                });
-                                totalRiskScore += 50;
-                                personalizedRiskFound = true;
-                            }
+                    if (badWords.some(bad => ing.includes(bad))) {
+                        
+                        // Check if already flagged to avoid duplicates
+                        if (!flaggedIngredients.find(f => f.name === ing)) {
+                            flaggedIngredients.push({
+                                name: ing,
+                                riskCategory: `${cond} Risk`,
+                                riskLevel: 50,
+                                description: `⚠️ DANGEROUS for your ${cond}.`,
+                                childUnsafe: false
+                            });
+                            totalRiskScore += 50;
+                            personalizedRiskFound = true;
+                            status = 'RED'; // Force Red
+                            healthAlert = { type: 'DISEASE', msg: `Health Hazard: Contains ${ing} (${cond})` };
                         }
-                    });
+                    }
                 });
             }
 
-            // 4. CHILD MODE (Age < 12)
+            // c. CHILD SAFETY CHECK (< 12 Years)
             if (age && age < 12) {
                 if (childStrictRules.some(rule => ing.includes(rule))) {
                     flaggedIngredients.push({
                         name: ing,
                         riskCategory: "Child Hazard",
-                        riskLevel: 50, // High Penalty
+                        riskLevel: 50,
                         description: `Contains ${ing}, unsafe for children.`,
-                        childUnsafe: true,
-                        isPersonalized: true
+                        childUnsafe: true
                     });
-                    childDangerFound = true;
                     totalRiskScore += 50;
+                    isChildSafe = false;
                 }
             }
         });
     }
 
-    // --- C. STANDARD DB CHECK ---
-    productIngredients.forEach(prodIng => {
-        const foundPoison = allHarmful.find(dbPoison => {
-            if (prodIng === dbPoison.name) return true;
-            if (dbPoison.aliases.includes(prodIng)) return true;
-            return dbPoison.aliases.some(alias => prodIng.includes(alias));
-        });
+    // --- C. DB MATCHING & SCORE ACCUMULATION ---
+    allHarmful.forEach(dbPoison => {
+        // Find if this DB ingredient exists in product text
+        const isPresent = productIngredients.some(pi => 
+            pi === dbPoison.name || dbPoison.aliases.includes(pi) || pi.includes(dbPoison.name)
+        );
 
-        if (foundPoison) {
-            const alreadyFlagged = flaggedIngredients.find(i => i.name === foundPoison.name);
+        if (isPresent) {
+            // Check if already flagged by personalized logic
+            const alreadyFlagged = flaggedIngredients.find(f => f.name === dbPoison.name);
+            
             if (!alreadyFlagged) {
-                totalRiskScore += foundPoison.riskLevel;
+                totalRiskScore += dbPoison.riskLevel;
                 
-                if (foundPoison.childUnsafe) {
+                if (dbPoison.childUnsafe) {
                     isChildSafe = false;
                     if (userProfile?.healthProfile?.age < 12) {
-                        childDangerFound = true;
                         totalRiskScore += 20; 
                     }
                 }
 
+                // If DB says risk is HIGH, push status towards RED
+                if (dbPoison.riskLevel >= 7) {
+                    if (status !== 'RED') status = 'YELLOW';
+                }
+
                 flaggedIngredients.push({
-                    name: foundPoison.name,
-                    riskCategory: foundPoison.riskCategory,
-                    riskLevel: foundPoison.riskLevel,
-                    description: foundPoison.description,
-                    childUnsafe: foundPoison.childUnsafe
+                    name: dbPoison.name,
+                    riskCategory: dbPoison.riskCategory,
+                    riskLevel: dbPoison.riskLevel,
+                    description: dbPoison.description,
+                    childUnsafe: dbPoison.childUnsafe
                 });
             }
         }
     });
 
-    // --- D. FINAL VERDICT ---
-    let status = "GREEN";
+    // --- D. FINAL VERDICT LOGIC ---
     
-    // Non-Edible Warning (Override)
+    // 1. Non-Edible Override
     if (!isEdible) {
-        status = "SAFE"; // Safe to use (externally), but marked not eatable in UI
+        status = "SAFE"; // Not eaten, so ingredients don't matter for diet
     } 
-    // Health Danger (Allergy, Child Hazard, or Personalized Risk)
-    else if (allergenFound || childDangerFound || personalizedRiskFound) {
+    // 2. Personalized / Health Alert (Highest Priority)
+    else if (personalizedRiskFound || healthAlert) {
         status = "RED"; 
     } 
-    // General High Risk
-    else if (totalRiskScore >= 30) {
-        status = "RED";
-    } 
-    // Moderate Risk
-    else if (totalRiskScore >= 10) {
-        status = "YELLOW";
+    // 3. Score Based Calculation
+    else {
+        if (totalRiskScore >= 50) status = "RED";
+        else if (totalRiskScore >= 20) status = "YELLOW";
+        else status = "GREEN";
     }
-
-    // Child Safe Boolean
-    if (childDangerFound) isChildSafe = false;
 
     return {
         status,
@@ -212,8 +222,8 @@ const calculateRisk = async (ingredientsList, userProfile = null, category = "")
         isEdible,
         isVegetarian,
         harmfulIngredients: flaggedIngredients,
-        harmfulCount: flaggedIngredients.length,
-        totalIngredientsScanned: productIngredients.length
+        healthAlert, // ✅ Passing this to Frontend
+        harmfulCount: flaggedIngredients.length
     };
 };
 
