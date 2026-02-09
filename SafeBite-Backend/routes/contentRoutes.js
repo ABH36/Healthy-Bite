@@ -4,6 +4,6 @@ const { getDailyCard, getWeeklyIndex, createCard } = require('../controllers/con
 
 router.get('/daily-card', getDailyCard);
 router.get('/weekly-index', getWeeklyIndex);
-router.post('/card', createCard); // Admin Route (Secure in V2)
+router.post('/card', createCard); 
 
 module.exports = router;
