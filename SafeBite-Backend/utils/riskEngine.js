@@ -22,11 +22,49 @@ const allergenMap = {
 // 👶 CHILD ZERO TOLERANCE LIST (Strictly Unsafe for <12)
 const childStrictRules = ['caffeine', 'alcohol', 'energy drink', 'saccharin', 'aspartame', 'coffee', 'espresso', 'guarana', 'taurine'];
 
-// 🥩 HIDDEN NON-VEG E-CODES (New Feature)
-const nonVegCodes = ['e120', 'e441', 'e542', 'e631', 'e901', 'e904', 'e1000', 'gelatin', 'shellac', 'carmine', 'cochineal'];
+// 🥩 HIDDEN NON-VEG E-CODES & INGREDIENTS (Extended & Strict)
+const nonVegCodes = [
+    'e120', 'e441', 'e542', 'e631', 'e901', 'e904', 'e1000', 
+    'gelatin', 'shellac', 'carmine', 'cochineal', 'rennet', 
+    'animal fat', 'lard', 'tallow', 'pepsin', 'isinglass', 
+    'bone char', 'carminic acid', 'beef', 'pork', 'chicken', 'fish', 'meat'
+];
 
 // 🧴 NON-EDIBLE CATEGORIES (New Feature)
 const nonEdibleKeywords = ['soap', 'shampoo', 'detergent', 'cleaner', 'powder', 'cosmetic', 'toothpaste', 'lotion', 'face wash', 'scrub', 'balm', 'spray', 'repellent', 'sanitizer', 'handwash', 'harpic', 'domex', 'lizol'];
+
+// 🧠 FUZZY INGREDIENT MATCHER
+// Handles variations like: "Palm Oil" vs "Palmolein" vs "Palm Kernel Oil"
+// Strategy: Token-based partial match + substring in both directions
+const fuzzyMatch = (productIngredient, dbName, dbAliases = []) => {
+    const pi = productIngredient.toLowerCase().trim();
+    const name = dbName.toLowerCase().trim();
+    const aliases = dbAliases.map(a => a.toLowerCase().trim());
+
+    // 1. Exact match (fastest check first)
+    if (pi === name) return true;
+
+    // 2. Alias exact match
+    if (aliases.includes(pi)) return true;
+
+    // 3. Bidirectional substring match
+    // e.g. 'palmolein' contains 'palm' OR 'palm oil' is in 'high oleic palm oil'
+    if (pi.includes(name) || name.includes(pi)) return true;
+
+    // 4. Alias substring match
+    if (aliases.some(alias => pi.includes(alias) || alias.includes(pi))) return true;
+
+    // 5. Token-based match: split DB name into words, check if ALL core tokens
+    // appear in the product ingredient string (order-independent)
+    // e.g. 'palm oil' tokens ['palm','oil'] both present in 'hydrogenated palm oil'
+    const nameTokens = name.split(/\s+/).filter(t => t.length > 2); // skip short words like 'of'
+    if (nameTokens.length > 1) {
+        const allTokensPresent = nameTokens.every(token => pi.includes(token));
+        if (allTokensPresent) return true;
+    }
+
+    return false;
+};
 
 const calculateRisk = async (ingredientsList, userProfile = null, category = "") => {
     // 1. Check if Product is Edible based on Category
@@ -73,13 +111,19 @@ const calculateRisk = async (ingredientsList, userProfile = null, category = "")
 
     // --- A. NON-VEG CHECK (E-Codes & DB) ---
     productIngredients.forEach(ing => {
-        if (nonVegCodes.some(code => ing.includes(code))) {
+        // ✅ BUG FIX: Strict Word Boundary Matching to avoid false positives (e.g., 'gelatinized starch' !== 'gelatin')
+        const isNonVegMatch = nonVegCodes.some(code => {
+            const regex = new RegExp(`\\b${code}\\b`, 'i');
+            return regex.test(ing);
+        });
+
+        if (isNonVegMatch) {
             isVegetarian = false;
             flaggedIngredients.push({
                 name: ing,
                 riskCategory: "Non-Veg Additive",
                 riskLevel: 5,
-                description: "Contains animal-derived additives (e.g., insects or bones).",
+                description: "Contains animal-derived ingredients or additives (e.g., insects, fat, or bones).",
                 childUnsafe: false
             });
         }
@@ -163,12 +207,22 @@ const calculateRisk = async (ingredientsList, userProfile = null, category = "")
 
     // --- C. DB MATCHING & SCORE ACCUMULATION ---
     allHarmful.forEach(dbPoison => {
-        // Find if this DB ingredient exists in product text
+        // ✅ BUG FIX: Fuzzy matching - catches variations, not just exact matches
         const isPresent = productIngredients.some(pi => 
-            pi === dbPoison.name || dbPoison.aliases.includes(pi) || pi.includes(dbPoison.name)
+            fuzzyMatch(pi, dbPoison.name, dbPoison.aliases)
         );
 
+        // Track which product ingredient triggered the match (for better UX)
+        const matchedIngredient = isPresent 
+            ? (productIngredients.find(pi => fuzzyMatch(pi, dbPoison.name, dbPoison.aliases)) || dbPoison.name)
+            : null;
+
         if (isPresent) {
+            // ✅ BUG FIX: Use Database 'isVegetarian' field
+            if (dbPoison.isVegetarian === false) {
+                isVegetarian = false;
+            }
+
             // Check if already flagged by personalized logic
             const alreadyFlagged = flaggedIngredients.find(f => f.name === dbPoison.name);
             

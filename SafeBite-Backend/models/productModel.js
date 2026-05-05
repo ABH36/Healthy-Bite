@@ -3,9 +3,11 @@ const mongoose = require('mongoose');
 const productSchema = new mongoose.Schema({
     barcode: { 
         type: String, 
-        required: true, 
+        required: [true, 'Barcode is required'], 
         unique: true, 
-        index: true 
+        index: true,
+        trim: true,
+        match: [/^[0-9]{8,14}$/, 'Invalid barcode format. Must be 8-14 digits.']
     },
     name: { type: String, required: true },
     brand: { type: String, default: 'Generic' }, 
@@ -43,5 +45,10 @@ const productSchema = new mongoose.Schema({
 }, {
     timestamps: true
 });
+
+// ✅ ADDED: Compound Index for Alternatives Query (Category + Status + Score)
+// Handles frequent searches like: find better alternatives in same category
+productSchema.index({ category: 1, 'analysis.status': 1, 'analysis.totalRiskScore': 1 });
+
 
 module.exports = mongoose.model('Product', productSchema);

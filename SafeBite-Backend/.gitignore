@@ -1,5 +1,5 @@
-serviceAccountKey.json
-firebaseAdmin.js 
 .env
-  node_modules/
 node_modules/
+firebaseAdmin.json
+backups/
+*.log

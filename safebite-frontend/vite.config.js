@@ -10,20 +10,49 @@ export default defineConfig({
       workbox: {
         // 🔒 Offline Fallback
         navigateFallback: '/index.html',
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'], 
         
-        // 🔒 API Caching strategy
+        // 🔒 API & Asset Caching strategy
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api'),
-            handler: 'NetworkFirst',
+            // ✅ CACHE IMAGES (OpenFoodFacts & Placeholders)
+            urlPattern: /^https:\/\/.*(placehold\.co|openfoodfacts\.org).*/i,
+            handler: 'CacheFirst',
             options: {
-              cacheName: 'healthybite-api-cache',
+              cacheName: 'safebite-image-cache',
               expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 86400 // 24 Hours
+                maxEntries: 60,
+                maxAgeSeconds: 30 * 24 * 60 * 60, // 30 Days
               },
               cacheableResponse: {
                 statuses: [0, 200]
+              }
+            }
+          },
+          {
+            // ✅ CACHE API CALLS (Product data, Library, etc.)
+            urlPattern: ({ url }) => url.pathname.startsWith('/api') || url.href.includes('/api'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'safebite-api-cache',
+              expiration: {
+                maxEntries: 100,
+                maxAgeSeconds: 24 * 60 * 60 // 24 Hours
+              },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
+          {
+            // ✅ CACHE FONTS
+            urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts-cache',
+              expiration: {
+                maxEntries: 10,
+                maxAgeSeconds: 365 * 24 * 60 * 60 // 1 Year
               }
             }
           }

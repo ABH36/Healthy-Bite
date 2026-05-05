@@ -7,71 +7,71 @@ const PrivacyPolicy = () => {
 
   return (
     // 🌑 PREMIUM DARK BACKGROUND
-    <div className="min-h-screen bg-[#0A0A0A] p-6 safe-top relative overflow-hidden">
+    <div className="min-h-screen bg-[#0A0A0A] p-4 safe-top relative overflow-hidden">
       
       {/* Background Ambient Glow */}
       <div className="absolute top-0 right-0 w-80 h-80 bg-[#1DBF73]/5 blur-[100px] rounded-full pointer-events-none"></div>
 
-      {/* Back Button (Dark Glass) */}
+      {/* Back Button (Hyper Compact) */}
       <button 
         onClick={() => navigate(-1)} 
-        className="mb-8 flex items-center gap-2 text-white font-bold bg-white/5 border border-white/10 px-5 py-2.5 rounded-full shadow-lg hover:bg-white/10 transition-all active:scale-95 backdrop-blur-md relative z-10"
+        className="mb-4 flex items-center gap-1.5 text-white text-xs font-black bg-white/5 border border-white/5 px-4 py-2 rounded-lg active:scale-95 relative z-10"
       >
-        <ArrowLeft size={20} /> Back
+        <ArrowLeft size={16} /> Back
       </button>
 
-      {/* Main Content Card */}
-      <div className="bg-[#121212] rounded-[2rem] p-8 shadow-2xl border border-white/5 relative z-10">
+      {/* Main Content Card (Hyper Compact) */}
+      <div className="bg-[#121212] rounded-xl p-5 shadow-2xl border border-white/5 relative z-10">
         
         {/* Header */}
-        <div className="flex items-center gap-4 mb-8 border-b border-white/5 pb-6">
-            <div className="bg-[#1DBF73]/10 p-3.5 rounded-2xl text-[#1DBF73] border border-[#1DBF73]/20">
-                <ShieldCheck size={32} />
+        <div className="flex items-center gap-3 mb-5 border-b border-white/5 pb-4">
+            <div className="bg-[#1DBF73]/10 p-2.5 rounded-xl text-[#1DBF73] border border-[#1DBF73]/10">
+                <ShieldCheck size={24} />
             </div>
             <div>
-                <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Privacy Policy</h1>
-                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-[0.2em] mt-1">Last Updated: Dec 2025</p>
+                <h1 className="text-xl font-black text-white tracking-tighter">Privacy Policy</h1>
+                <p className="text-[9px] text-gray-600 font-bold uppercase tracking-widest mt-0.5">Updated: Dec 2025</p>
             </div>
         </div>
         
-        {/* Content */}
-        <div className="space-y-8 text-sm text-gray-400 leading-relaxed font-medium">
+        {/* Content (Hyper Compact) */}
+        <div className="space-y-5 text-[11px] text-gray-500 leading-relaxed font-medium">
           <section>
-            <h2 className="font-bold text-[#1DBF73] text-sm uppercase tracking-widest mb-3 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-[#1DBF73] rounded-full"></span> 1. Introduction
+            <h2 className="font-black text-[#1DBF73] text-[10px] uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                <span className="w-1 h-1 bg-[#1DBF73] rounded-full"></span> 1. Introduction
             </h2>
-            <p>Welcome to HealthyBite. We are committed to protecting your personal information and your right to privacy. Your trust is our top priority.</p>
+            <p>Welcome to HealthyBite. We are committed to protecting your personal information and your right to privacy.</p>
           </section>
 
           <section>
-            <h2 className="font-bold text-[#1DBF73] text-sm uppercase tracking-widest mb-3 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-[#1DBF73] rounded-full"></span> 2. Information We Collect
+            <h2 className="font-black text-[#1DBF73] text-[10px] uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                <span className="w-1 h-1 bg-[#1DBF73] rounded-full"></span> 2. Information We Collect
             </h2>
-            <p className="mb-2">We collect minimal data necessary for the app to function efficiently:</p>
-            <ul className="list-disc pl-5 space-y-2 text-gray-300">
-                <li><span className="text-white font-bold">Device ID:</span> Used solely for saving your scan history locally on your device.</li>
-                <li><span className="text-white font-bold">Camera Access:</span> Strictly used for scanning barcodes to fetch product data. We do not record video.</li>
+            <p className="mb-1.5">Minimal data for efficiency:</p>
+            <ul className="list-disc pl-4 space-y-1 text-gray-400">
+                <li><span className="text-white font-bold">Device ID:</span> Local scan history.</li>
+                <li><span className="text-white font-bold">Camera:</span> Barcode scanning only.</li>
             </ul>
           </section>
 
           <section>
-            <h2 className="font-bold text-[#1DBF73] text-sm uppercase tracking-widest mb-3 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-[#1DBF73] rounded-full"></span> 3. How We Use Your Data
+            <h2 className="font-black text-[#1DBF73] text-[10px] uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                <span className="w-1 h-1 bg-[#1DBF73] rounded-full"></span> 3. Usage
             </h2>
-            <p>Your data is used solely to provide food safety analysis. We <span className="text-white font-bold">do not sell or share</span> your personal data with third parties, advertisers, or external organizations.</p>
+            <p>We <span className="text-white font-bold">do not sell</span> your data to third parties.</p>
           </section>
 
           <section>
-            <h2 className="font-bold text-[#1DBF73] text-sm uppercase tracking-widest mb-3 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-[#1DBF73] rounded-full"></span> 4. Contact Us
+            <h2 className="font-black text-[#1DBF73] text-[10px] uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                <span className="w-1 h-1 bg-[#1DBF73] rounded-full"></span> 4. Contact
             </h2>
-            <p>If you have any questions regarding your privacy, please contact our support team at <a href="mailto:support@healthybite.in" className="text-white hover:text-[#1DBF73] underline decoration-dotted transition-colors">support@healthybite.in</a></p>
+            <p>Questions? Email: <a href="mailto:support@healthybite.in" className="text-white underline transition-colors">support@healthybite.in</a></p>
           </section>
         </div>
 
         {/* Footer Note */}
-        <div className="mt-10 pt-6 border-t border-white/5 text-center">
-             <p className="text-[10px] text-gray-600 uppercase tracking-widest">© 2025 HealthyBite Inc.</p>
+        <div className="mt-6 pt-4 border-t border-white/5 text-center">
+             <p className="text-[9px] text-gray-700 uppercase tracking-widest font-black">© 2025 SafeBite Inc.</p>
         </div>
 
       </div>

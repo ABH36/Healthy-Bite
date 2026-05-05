@@ -1,11 +1,12 @@
 const Report = require('../models/Report');
+const { extractDeviceId } = require('../utils/deviceHelper');
 
 // @desc    Submit a new report
 // @route   POST /api/report
 const submitReport = async (req, res) => {
     try {
-        // ✅ UPDATE: 'deviceId' ko bhi receive karo
-        const { barcode, productName, issueType, description, deviceId } = req.body;
+        const deviceId = extractDeviceId(req);
+        const { barcode, productName, issueType, description } = req.body;
 
         // 1. Basic Validation
         if (!barcode || !issueType) {

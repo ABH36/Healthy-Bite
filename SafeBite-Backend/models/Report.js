@@ -5,9 +5,10 @@ const reportSchema = new mongoose.Schema({
     productName: { type: String },
     issueType: { 
         type: String, 
-        enum: ['Wrong Ingredients', 'Incorrect Risk Score', 'Barcode Error', 'Other'],
+        enum: ['Wrong Ingredients', 'Incorrect Risk', 'Incorrect Risk Score', 'Barcode Error', 'Other'],
         required: true 
     },
+    deviceId: { type: String },
     description: { type: String },
     
     // 🔧 FIX 1: Add 'Rejected' to enum

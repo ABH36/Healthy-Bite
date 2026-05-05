@@ -29,8 +29,8 @@ const About = () => {
       {/* Premium Background Glow */}
       <div className="fixed top-0 left-0 w-full h-96 bg-gradient-to-b from-[#1DBF73]/10 to-transparent pointer-events-none"></div>
       
-      {/* Header */}
-      <div className="sticky top-0 z-50 bg-[#0A0A0A]/80 backdrop-blur-xl border-b border-white/5 px-6 py-4 flex items-center justify-between safe-top">
+      {/* Header (Hyper Compact) */}
+      <div className="sticky top-0 z-50 bg-[#0A0A0A]/80 backdrop-blur-xl border-b border-white/5 px-4 py-3 flex items-center justify-between safe-top">
         <div className="flex items-center gap-4">
             <button 
             onClick={() => navigate('/')} 
@@ -42,20 +42,20 @@ const About = () => {
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto p-6 pb-32">
+      <div className="max-w-3xl mx-auto p-4 pb-24">
         
-        {/* Intro - Simple CSS Animation */}
-        <div className="text-center mb-16 mt-8 animate-fade-in-up">
-            <h1 className="text-4xl md:text-6xl font-black text-white mb-4 tracking-tighter">
+        {/* Intro (Hyper Compact) */}
+        <div className="text-center mb-8 mt-4 animate-fade-in-up">
+            <h1 className="text-2xl font-black text-white mb-2 tracking-tighter">
                 How It <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#1DBF73] to-emerald-500">Works.</span>
             </h1>
-            <p className="text-gray-400 max-w-lg mx-auto text-sm md:text-base leading-relaxed">
-                From a simple scan to a detailed health analysis. Follow the data flow to see how we protect you from hidden toxins.
+            <p className="text-gray-500 max-w-xs mx-auto text-[11px] leading-relaxed">
+                From a simple scan to a detailed health analysis. Follow the data flow.
             </p>
         </div>
 
-        {/* 🌳 THE VISUAL TREE STRUCTURE */}
-        <div className="relative border-l-2 border-white/10 ml-4 md:ml-10 pl-8 md:pl-12 space-y-12">
+        {/* 🌳 THE VISUAL TREE STRUCTURE (Hyper Compact) */}
+        <div className="relative border-l-2 border-white/5 ml-4 pl-6 space-y-6">
             
             {flowNodes.map((node, index) => (
                 <div 
@@ -64,31 +64,31 @@ const About = () => {
                     style={{ animationDelay: `${index * 100}ms` }} // Staggered Animation Logic
                 >
                     {/* Connection Line Node */}
-                    <div className={`absolute -left-[41px] md:-left-[59px] top-0 w-6 h-6 rounded-full border-4 border-[#0A0A0A] ${node.isLogo ? 'bg-white' : node.color} shadow-[0_0_15px_rgba(29,191,115,0.2)] z-10`}></div>
+                    <div className={`absolute -left-[31px] top-0 w-4 h-4 rounded-full border-2 border-[#0A0A0A] ${node.isLogo ? 'bg-white' : node.color} z-10`}></div>
 
-                    {/* Content Card */}
+                    {/* Content Card (Hyper Compact) */}
                     <div className={`
-                        relative p-5 rounded-2xl border border-white/5 bg-[#121212] backdrop-blur-sm
-                        hover:border-[#1DBF73]/30 transition-all group cursor-default shadow-lg
-                        hover:bg-white/5 hover:translate-x-1 duration-300
-                        ${node.size === 'large' ? 'bg-white/5 border-white/10 py-8' : ''}
+                        relative p-3 rounded-xl border border-white/5 bg-[#121212]
+                        hover:border-[#1DBF73]/30 transition-all group cursor-default
+                        hover:bg-white/5 duration-300
+                        ${node.size === 'large' ? 'bg-white/5 border-white/10 py-5' : ''}
                     `}>
-                        <div className="flex items-center gap-5">
+                        <div className="flex items-center gap-3">
                             {/* Icon */}
-                            <div className={`p-3.5 rounded-xl ${node.isLogo ? 'bg-transparent' : 'bg-black/40 border border-white/5'} text-white`}>
+                            <div className={`p-2.5 rounded-lg ${node.isLogo ? 'bg-transparent' : 'bg-black/40 border border-white/5'} text-white`}>
                                 {node.isLogo ? (
-                                    <img src="/logo.png" alt="Logo" className="w-12 h-12 object-contain drop-shadow-[0_0_20px_rgba(29,191,115,0.6)]" />
+                                    <img src="/logo.png" alt="Logo" className="w-8 h-8 object-contain" />
                                 ) : (
-                                    <node.icon className={`text-white ${node.size === 'large' ? 'w-8 h-8' : 'w-6 h-6'}`} />
+                                    <node.icon className={`text-white ${node.size === 'large' ? 'w-5 h-5' : 'w-4 h-4'}`} />
                                 )}
                             </div>
                             
                             {/* Text */}
                             <div>
-                                <h3 className={`font-bold text-white ${node.size === 'large' ? 'text-2xl' : 'text-lg'}`}>
+                                <h3 className={`font-black text-white ${node.size === 'large' ? 'text-lg' : 'text-sm'} tracking-tight`}>
                                     {node.label}
                                 </h3>
-                                {node.size === 'large' && <p className="text-[#1DBF73] text-[10px] font-bold uppercase tracking-widest mt-1">Core Processing</p>}
+                                {node.size === 'large' && <p className="text-[#1DBF73] text-[8px] font-black uppercase tracking-widest mt-0.5">Core</p>}
                             </div>
                         </div>
 
@@ -102,23 +102,21 @@ const About = () => {
 
         </div>
 
-        {/* 👨‍💻 DEVELOPER SECTION (Abhishek Jain) */}
-        <div className="mt-32 relative group animate-fade-in-up" style={{ animationDelay: '1s' }}>
-            <div className="absolute inset-0 bg-gradient-to-r from-[#1DBF73] to-emerald-700 rounded-[2rem] blur-3xl opacity-10 group-hover:opacity-20 transition-opacity duration-700"></div>
-            
-            <div className="bg-[#121212] border border-white/10 rounded-[2rem] p-8 md:p-12 relative overflow-hidden shadow-2xl">
+        {/* 👨‍💻 DEVELOPER SECTION (Hyper Compact) */}
+        <div className="mt-16 relative group animate-fade-in-up">
+            <div className="bg-[#121212] border border-white/5 rounded-xl p-6 relative overflow-hidden">
+
                  
                  {/* Background Tech Pattern */}
                  <div className="absolute right-0 top-0 opacity-5">
                      <Code className="w-64 h-64 -mr-16 -mt-16 transform rotate-12 text-white" />
                  </div>
 
-                 <div className="relative z-10 md:flex items-center gap-8">
+                 <div className="relative z-10 flex items-center gap-6">
                      
                      {/* Photo Frame */}
-                     <div className="mb-6 md:mb-0 shrink-0 flex justify-center md:justify-start">
-                          <div className="w-32 h-32 md:w-40 md:h-40 rounded-full p-1 bg-gradient-to-tr from-[#1DBF73] to-emerald-600 shadow-[0_0_30px_rgba(29,191,115,0.4)]">
-                             {/* ✅ User Image Placeholder */}
+                     <div className="shrink-0">
+                          <div className="w-20 h-20 rounded-full p-0.5 bg-gradient-to-tr from-[#1DBF73] to-emerald-600">
                              <img 
                                 src="/developer.jpg" 
                                 onError={(e) => {
@@ -126,26 +124,23 @@ const About = () => {
                                     e.target.src="https://api.dicebear.com/7.x/avataaars/svg?seed=Abhishek"; 
                                 }}
                                 alt="Abhishek Jain" 
-                                className="w-full h-full rounded-full object-cover border-4 border-[#0a0a0a] bg-gray-800"
+                                className="w-full h-full rounded-full object-cover border-2 border-[#0a0a0a] bg-gray-800"
                              />
                           </div>
                      </div>
 
-                     <div className="text-center md:text-left">
-                         <h3 className="text-xs font-bold text-[#1DBF73] tracking-[0.2em] uppercase mb-2 flex items-center justify-center md:justify-start gap-2">
-                            <Zap size={14} fill="currentColor" /> Architect & Founder
+                     <div>
+                         <h3 className="text-[8px] font-black text-[#1DBF73] tracking-widest uppercase mb-1 flex items-center gap-1.5">
+                            <Zap size={10} fill="currentColor" /> Architect
                          </h3>
-                         <h2 className="text-3xl font-black text-white mb-4">Abhishek Jain</h2>
-                         <p className="text-gray-400 leading-relaxed text-sm md:text-base font-medium">
-                             Building the digital shield for your health. 
-                             <br className="hidden md:block"/>
-                             "HealthyBite isn't just an app; it's the guardian I wish I had before buying packaged food."
+                         <h2 className="text-xl font-black text-white mb-2">Abhishek Jain</h2>
+                         <p className="text-gray-500 text-[10px] leading-relaxed font-medium">
+                            Building the digital shield for your health. "HealthyBite is your guardian."
                          </p>
                          
-                         <div className="flex gap-3 mt-6 justify-center md:justify-start flex-wrap">
-                            <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-gray-300">React</span>
-                            <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-gray-300">Node.js</span>
-                            <span className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-gray-300">AI</span>
+                         <div className="flex gap-2 mt-3 flex-wrap">
+                            <span className="px-3 py-1 rounded-full bg-white/5 border border-white/5 text-[8px] font-black text-gray-400">React</span>
+                            <span className="px-3 py-1 rounded-full bg-white/5 border border-white/5 text-[8px] font-black text-gray-400">Node.js</span>
                          </div>
                      </div>
                  </div>

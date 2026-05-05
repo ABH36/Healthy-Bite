@@ -1,22 +1,34 @@
 const Product = require('../models/productModel');
 const User = require('../models/userModel');
 const { calculateRisk } = require('../utils/riskEngine');
+const { extractDeviceId } = require('../utils/deviceHelper');
 const axios = require('axios');
 
 // ✅ SMART ALTERNATIVES: Suggest SAME Category & SAFE Status products only
-const findBetterAlternatives = async (category, currentStatus, currentBrand) => {
+const findBetterAlternatives = async (category, currentStatus, currentBrand, userProfile = null) => {
     if (currentStatus === 'GREEN' || !category) return [];
     
-    // Regex to match main category keywords (e.g., "Noodles" from "Instant Noodles")
+    // Regex to match main category keywords
     const searchTerm = category.split(' ')[0]; 
 
-    return await Product.find({
-        category: { $regex: searchTerm, $options: 'i' }, // Matches related category
-        'analysis.status': { $in: ['GREEN', 'SAFE'] }, // Only Safe items
-        brand: { $ne: currentBrand } // Different brand
-    })
+    const query = {
+        category: { $regex: searchTerm, $options: 'i' },
+        'analysis.status': { $in: ['GREEN', 'SAFE'] },
+        brand: { $ne: currentBrand }
+    };
+
+    // Filter by Diet Preference if set
+    if (userProfile?.healthProfile?.dietType) {
+        const diet = userProfile.healthProfile.dietType;
+        if (diet === 'Vegetarian' || diet === 'Jain' || diet === 'Vegan') {
+            query['analysis.isVegetarian'] = true;
+        }
+    }
+
+    return await Product.find(query)
+    .sort({ 'analysis.totalRiskScore': 1 }) // Lowest score first
     .limit(3)
-    .select('name brand image analysis.totalRiskScore category');
+    .select('name brand image analysis.totalRiskScore analysis.status category');
 };
 
 // ---------------------------------------------
@@ -25,12 +37,8 @@ const findBetterAlternatives = async (category, currentStatus, currentBrand) => 
 const getProductByBarcode = async (req, res) => {
     const { barcode } = req.params;
     
-    // ✅ FIX: Robust Device ID Extraction (Check Headers AND Query)
-    let deviceId = req.headers['x-device-id'] || req.query.deviceId;
-    
-    // Clean string ("undefined" or "null" string ko null bana do)
-    if (deviceId === 'undefined' || deviceId === 'null') deviceId = null;
-    if (deviceId) deviceId = deviceId.trim();
+    // ✅ FIX: Centralized Device ID Extraction
+    const deviceId = extractDeviceId(req);
 
     console.log(`🔍 SCAN Request: Barcode=${barcode}, DeviceID=${deviceId}`);
 
@@ -103,7 +111,8 @@ const getProductByBarcode = async (req, res) => {
             alternatives = await findBetterAlternatives(
                 product.category, 
                 finalAnalysis.status, 
-                product.brand 
+                product.brand,
+                userProfile
             );
 
             const responseData = product.toObject();
@@ -121,8 +130,39 @@ const getProductByBarcode = async (req, res) => {
         // SCENARIO 2: EXTERNAL API (OpenFoodFacts)
         // -----------------------
         console.log(`🌐 Searching OpenFoodFacts for: ${barcode}...`);
-        const externalUrl = `https://world.openfoodfacts.org/api/v2/product/${barcode}.json`; 
-        const response = await axios.get(externalUrl);
+        const externalUrl = `https://world.openfoodfacts.org/api/v2/product/${barcode}.json`;
+
+        let response;
+        try {
+            response = await axios.get(externalUrl, {
+                timeout: 8000, // ✅ 8 second timeout - crash nahi hoga agar API slow ho
+                headers: {
+                    'User-Agent': 'SafeBite-App/2.0 (contact@safebite.app)' // Good citizen header
+                }
+            });
+        } catch (apiError) {
+            // ✅ Handle API-specific failures without crashing the whole request
+            if (apiError.code === 'ECONNABORTED') {
+                console.warn(`⏱️ OpenFoodFacts Timeout for barcode: ${barcode}`);
+                return res.status(504).json({ 
+                    success: false, 
+                    message: "External food database is slow. Please try again in a moment." 
+                });
+            }
+            if (apiError.response?.status === 429) {
+                console.warn(`🚨 OpenFoodFacts Rate Limited`);
+                return res.status(429).json({ 
+                    success: false, 
+                    message: "External API rate limit reached. Please wait a moment and try again." 
+                });
+            }
+            // Generic external API failure - don't expose internals
+            console.error(`❌ OpenFoodFacts API Error: ${apiError.message}`);
+            return res.status(503).json({ 
+                success: false, 
+                message: "External food database is currently unavailable. Product could not be fetched." 
+            });
+        }
 
         if (response.data.status === 1) {
             const externalData = response.data.product;
@@ -169,31 +209,42 @@ const getProductByBarcode = async (req, res) => {
             // 2. Personalized Analysis (For Immediate Response)
             let personalizedAnalysis = standardAnalysis;
             if (ingredientsArray.length > 0) {
-                // Personal Risk Calc (With User)
                 personalizedAnalysis = await calculateRisk(ingredientsArray, userProfile, mainCategory);
             }
 
             // 💾 SAVE TO DB (Save the Generic Analysis)
-            const newProduct = await Product.create({
-                barcode: barcode,
-                name: externalData.product_name || "Unknown Product",
-                brand: externalData.brands || "Unknown Brand",
-                image: externalData.image_url || externalData.image_front_url || "",
-                category: mainCategory,
-                ingredients: ingredientsArray,
-                analysis: standardAnalysis 
-            });
-
-            console.log("💾 Saved new product from API:", newProduct.name);
+            // ✅ Wrap in try/catch - duplicate barcode on race condition should not crash
+            let newProduct;
+            try {
+                newProduct = await Product.create({
+                    barcode: barcode,
+                    name: externalData.product_name || "Unknown Product",
+                    brand: externalData.brands || "Unknown Brand",
+                    image: externalData.image_url || externalData.image_front_url || "",
+                    category: mainCategory,
+                    ingredients: ingredientsArray,
+                    analysis: standardAnalysis 
+                });
+                console.log("💾 Saved new product from API:", newProduct.name);
+            } catch (dbError) {
+                if (dbError.code === 11000) {
+                    // Race condition: product was inserted by another request - just fetch it
+                    newProduct = await Product.findOne({ barcode });
+                    console.warn(`⚠️ Duplicate insert caught for barcode ${barcode}, using existing.`);
+                } else {
+                    throw dbError; // Re-throw unknown errors
+                }
+            }
 
             alternatives = await findBetterAlternatives(
                 mainCategory, 
                 personalizedAnalysis.status,
-                newProduct.brand
+                newProduct.brand,
+                userProfile
             );
 
             const responseData = newProduct.toObject();
-            responseData.analysis = personalizedAnalysis; // Send personalized data to frontend
+            responseData.analysis = personalizedAnalysis;
 
             return res.json({
                 success: true,
@@ -229,8 +280,8 @@ const addProduct = async (req, res) => {
         const score = Number(poisonScore) || 0;
         const status = ['SAFE','MODERATE','HIGH','GREEN','YELLOW','RED'].includes(riskLevel) ? riskLevel : 'SAFE';
 
-        // Recalculate basic flags based on inputs
-        const isEdible = !['soap', 'shampoo', 'cleaner'].some(c => (category || "").toLowerCase().includes(c));
+        // ✅ SMART AUTO-ANALYSIS: Run risk engine on manual input
+        const analysis = await calculateRisk(ingredientsArray, null, category || 'Packaged Food');
 
         const product = await Product.create({
             barcode,
@@ -240,12 +291,7 @@ const addProduct = async (req, res) => {
             category: category || 'Packaged Food',
             ingredients: ingredientsArray,
             analysis: {
-                status,
-                totalRiskScore: score,
-                harmfulIngredients: [],
-                isChildSafe: score < 30,
-                isEdible: isEdible,
-                isVegetarian: true, 
+                ...analysis,
                 cachedAt: new Date()
             }
         });
@@ -265,8 +311,7 @@ const searchByIngredient = async (req, res) => {
     try {
         const { query } = req.query;
         // ✅ FIX: Extract Device ID here too for Library Personalization
-        let deviceId = req.headers['x-device-id'] || req.query.deviceId;
-        if (deviceId === 'undefined' || deviceId === 'null') deviceId = null;
+        const deviceId = extractDeviceId(req);
 
         if (!query) return res.status(400).json({ message: "Ingredient required." });
 

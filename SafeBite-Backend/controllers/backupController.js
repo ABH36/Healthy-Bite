@@ -11,7 +11,7 @@ exports.triggerBackup = async (req, res) => {
   try {
     const stamp = new Date().toISOString().replace(/:/g, "-");
     const dir = path.join(__dirname, "../backups");
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
     const backup = {
       meta: { createdAt: new Date() },
@@ -24,13 +24,20 @@ exports.triggerBackup = async (req, res) => {
       }
     };
 
-    const file = `safebite_backup_${stamp}.json`;
-    fs.writeFileSync(path.join(dir, file), JSON.stringify(backup, null, 2));
+    const backupData = JSON.stringify(backup, null, 2);
+    const sizeInMB = Buffer.byteLength(backupData) / (1024 * 1024);
 
-    res.json({ success: true, file });
+    if (sizeInMB > 50) {
+      return res.status(413).json({ message: "Backup too large (>50MB). Please prune data." });
+    }
+
+    const file = `safebite_backup_${stamp}.json`;
+    await fs.promises.writeFile(path.join(dir, file), backupData);
+
+    res.json({ success: true, file, size: `${sizeInMB.toFixed(2)} MB` });
   } catch (e) {
     console.error("Backup Failed:", e);
-    res.status(500).json({ message: "Backup Failed" });
+    res.status(500).json({ message: "Backup Failed", error: e.message });
   }
 };
 

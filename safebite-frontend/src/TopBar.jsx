@@ -40,58 +40,56 @@ const TopBar = ({ currentLang, toggleLang }) => {
     };
 
     return (
-        <div className="fixed top-0 left-0 right-0 z-50 flex justify-center px-4 pt-4 safe-top pointer-events-none">
-            
-            {/* DARK GLASS BAR CONTAINER */}
-            <div className="pointer-events-auto w-full max-w-md bg-black/30 backdrop-blur-xl border border-white/10 shadow-2xl rounded-2xl flex items-center justify-between p-3 transition-all duration-300 relative">
+        <div className="fixed top-0 left-0 right-0 z-50 bg-[#0A0A0A]/80 backdrop-blur-2xl border-b border-white/5 safe-top">
+            {/* FULL WIDTH HEADER CONTAINER */}
+            <div className="flex items-center justify-between px-5 py-3.5 transition-all duration-300 relative">
                 
                 {/* LEFT: BRANDING */}
-                <div className="flex items-center gap-3 group cursor-pointer" onClick={() => navigate('/')}>
+                <div className="flex items-center gap-2.5 group cursor-pointer" onClick={() => navigate('/')}>
                     <img 
                         src="/logo.png" 
                         alt="Logo" 
-                        className="w-10 h-10 object-contain drop-shadow-lg transition-transform duration-700 group-hover:rotate-[360deg]" 
+                        className="w-9 h-9 object-contain drop-shadow-lg" 
                     />
                     <div>
-                        <h1 className="text-lg font-black text-white tracking-tight leading-none">
-                            Healthy<span className="text-transparent bg-clip-text bg-gradient-to-r from-[#1DBF73] to-[#059669]">Bite</span>
+                        <h1 className="text-base font-black text-white tracking-tighter leading-none">
+                            Healthy<span className="text-brand-green">Bite</span>
                         </h1>
-                        <p className="text-[10px] text-gray-400 font-bold tracking-widest uppercase opacity-80">
+                        <p className="text-[8px] text-gray-500 font-bold uppercase tracking-widest opacity-80">
                             Food Guardian
                         </p>
                     </div>
                 </div>
 
                 {/* RIGHT: CONTROLS */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                     
-                    {/* 🔔 BELL ICON (Toggle Logic) */}
+                    {/* 🔔 NOTIFICATION BELL */}
                     <button 
                         onClick={toggleNotifications}
-                        className={`relative p-2 rounded-xl transition-all active:scale-95 border border-white/5 ${showNotifications ? 'bg-white text-black' : 'bg-white/5 hover:bg-white/10 text-gray-200'}`}
+                        className={`relative p-2 rounded-full transition-all active:scale-90 ${showNotifications ? 'bg-brand-green text-black' : 'text-gray-400 hover:text-white'}`}
                     >
-                        <Bell size={20} />
-                        {/* Red Dot (Sirf tab dikhega jab unread ho) */}
+                        <Bell size={20} fill={showNotifications ? "currentColor" : "none"} strokeWidth={2} />
                         {hasUnread && (
-                            <span className="absolute top-2 right-2.5 w-2 h-2 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)]"></span>
+                            <span className="absolute top-2 right-2 w-1.5 h-1.5 bg-red-500 rounded-full border-2 border-[#0A0A0A]"></span>
                         )}
                     </button>
 
-                    {/* Language Toggle */}
+                    {/* Language Toggle (Modern Minimal) */}
                     <button 
                         onClick={toggleLang}
-                        className="bg-white/5 hover:bg-white/10 text-gray-200 p-2 rounded-xl transition-all active:scale-95 flex items-center gap-1 border border-white/5"
+                        className="text-gray-400 hover:text-white px-2.5 py-1 rounded-lg border border-white/5 bg-white/5 text-[10px] font-black uppercase flex items-center gap-1.5 active:scale-95 transition-all"
                     >
-                        <Languages size={20} />
-                        <span className="text-xs font-bold">{currentLang === 'en' ? 'EN' : 'HI'}</span>
+                        <Languages size={14} />
+                        {currentLang === 'en' ? 'EN' : 'HI'}
                     </button>
 
-                    {/* Profile Button */}
+                    {/* Profile Icon (Native Look) */}
                     <button 
                         onClick={() => navigate('/profile')}
-                        className="bg-gradient-to-br from-[#1DBF73] to-[#059669] hover:from-[#15a362] hover:to-[#047857] text-white p-2 rounded-xl shadow-[0_0_15px_rgba(29,191,115,0.3)] transition-all active:scale-95 hover:-translate-y-0.5 border border-white/10"
+                        className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-gray-300 hover:text-white hover:bg-white/20 transition-all active:scale-90 border border-white/10 overflow-hidden"
                     >
-                        <UserCircle size={22} />
+                        <UserCircle size={20} strokeWidth={2} />
                     </button>
                 </div>
 

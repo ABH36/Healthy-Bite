@@ -1,13 +1,12 @@
-const Notification = require('../models/Notification');
+const Alert = require('../models/Alert');
 
 // @desc    Get Active Public Alerts
 // @route   GET /api/alerts
 const getActiveAlerts = async (req, res) => {
     try {
         // Fetch only alerts that haven't expired
-        // MongoDB TTL index handles deletion, but query safety is good
         const now = new Date();
-        const alerts = await Notification.find({ 
+        const alerts = await Alert.find({ 
             expiresAt: { $gt: now } 
         }).sort({ createdAt: -1 });
 

@@ -1,5 +1,6 @@
 const { calculateRisk } = require('../utils/riskEngine');
-const User = require('../models/userModel'); // ✅ Added: To fetch user preferences
+const User = require('../models/userModel');
+const { extractDeviceId } = require('../utils/deviceHelper');
 
 // @desc    Analyze ingredients list for safety
 // @route   POST /api/analyze
@@ -8,8 +9,8 @@ const analyzeIngredients = async (req, res) => {
         // ✅ UPDATE: 'category' bhi le sakte hain (Non-edible check ke liye)
         const { ingredients, category } = req.body;
         
-        // ✅ UPDATE: Device ID header se nikalo
-        const deviceId = req.headers['x-device-id'];
+        // ✅ UPDATE: Use centralized Device ID extraction
+        const deviceId = extractDeviceId(req);
 
         if (!ingredients || ingredients.length === 0) {
             return res.status(400).json({ message: "Please provide an ingredient list." });

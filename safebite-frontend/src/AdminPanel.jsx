@@ -12,7 +12,7 @@ const AdminPanel = () => {
     const API_URL = import.meta.env.VITE_API_URL;
     
     // 🔒 SECURITY STATE
-    const [adminKey, setAdminKey] = useState('');
+    const [token, setToken] = useState(sessionStorage.getItem('sb_admin_jwt') || '');
     const [loading, setLoading] = useState(true);
     const [cooldown, setCooldown] = useState(false); 
 
@@ -39,17 +39,17 @@ const AdminPanel = () => {
     });
 
     // 🛡️ CONFIG
-    const getConfig = (key) => ({ 
+    const getConfig = (t) => ({ 
         headers: { 
-            'x-admin-secret': key || adminKey,
+            Authorization: `Bearer ${t || token}`,
             'x-device-id': getDeviceId() 
         } 
     });
 
     // FETCH DATA
-    const fetchAdminData = async (key) => {
+    const fetchAdminData = async (t) => {
         try {
-            const config = getConfig(key);
+            const config = getConfig(t);
             const statsRes = await axios.get(`${API_URL}/api/admin/stats`, config);
             setStats(statsRes.data.stats);
 
@@ -67,21 +67,36 @@ const AdminPanel = () => {
         }
     };
 
-    // 🛡️ AUTO-LOGIN
+    // 🛡️ AUTO-LOGIN via JWT
     useEffect(() => {
-        sessionStorage.setItem("sb_admin_logged", "true");
-        const secret = import.meta.env.VITE_ADMIN_SECRET;
-        const isSessionValid = sessionStorage.getItem("sb_admin_logged") === "true";
+        const initAuth = async () => {
+            const secret = import.meta.env.VITE_ADMIN_SECRET;
+            if (!secret) {
+                alert("⚠️ Missing VITE_ADMIN_SECRET in frontend env!");
+                navigate('/');
+                return;
+            }
+            
+            try {
+                // Fetch Short-lived JWT Token
+                const res = await axios.post(`${API_URL}/api/admin/login`, { 
+                    secret, 
+                    deviceId: getDeviceId() 
+                });
+                
+                const jwtToken = res.data.token;
+                setToken(jwtToken);
+                sessionStorage.setItem('sb_admin_jwt', jwtToken);
+                
+                fetchAdminData(jwtToken);
+            } catch (err) {
+                alert("❌ Admin Authentication Failed! Check Secret.");
+                navigate('/');
+            }
+        };
 
-        if (!secret || !isSessionValid) {
-            alert("⚠️ Admin Security Check Failed!");
-            navigate('/');
-        } else {
-            setAdminKey(secret);
-            fetchAdminData(secret);
-        }
-        return () => sessionStorage.removeItem("sb_admin_logged");
-    }, []);
+        initAuth();
+    }, [API_URL, navigate]);
 
     // 💾 BACKUP LOGIC
     const fetchBackups = async () => {
@@ -134,7 +149,7 @@ const AdminPanel = () => {
         setCooldown(true);
         try {
             await axios.put(`${API_URL}/api/admin/report/${id}`, { status }, getConfig());
-            fetchAdminData(adminKey);
+            fetchAdminData(token);
         } catch (error) { alert("Action failed"); }
         setTimeout(() => setCooldown(false), 1200);
     };
@@ -147,7 +162,7 @@ const AdminPanel = () => {
             await axios.post(`${API_URL}/api/admin/alert`, { ...newAlert, expiryHours: Number(newAlert.expiryHours) }, getConfig());
             alert("🚨 Alert Published!");
             setNewAlert({ title: '', message: '', level: 'info', expiryHours: 24, isNational: true, city: '' });
-            fetchAdminData(adminKey);
+            fetchAdminData(token);
         } catch (error) { alert("Failed to publish alert"); }
         setTimeout(() => setCooldown(false), 2000);
     };
@@ -158,7 +173,7 @@ const AdminPanel = () => {
         setCooldown(true);
         try {
             await axios.delete(`${API_URL}/api/admin/alert/${id}`, getConfig());
-            fetchAdminData(adminKey);
+            fetchAdminData(token);
         } catch (error) { alert("Failed delete"); }
         setTimeout(() => setCooldown(false), 1000);
     };

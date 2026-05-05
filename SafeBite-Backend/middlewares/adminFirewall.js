@@ -1,29 +1,34 @@
-const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
 
-// ✅ FIX: Function ko naam diya 'protectAdmin'
+// ✅ FIX: Using JWT verification instead of raw secret
 const protectAdmin = (req, res, next) => {
-  const deviceId = req.headers['x-device-id'];
-  const secret = req.headers['x-admin-secret'];
-
-  // Check 1: Secret Key Match
-  if (!secret || secret !== process.env.ADMIN_SECRET) {
-    return res.status(401).json({ message: "Invalid Admin Secret" });
+  const authHeader = req.headers.authorization;
+  
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ message: "Access Denied. Missing or invalid token." });
   }
 
-  // Check 2: First Time Device Setup (Memory-based, resets on restart)
-  if (!global.ADMIN_DEVICE_ID) {
-    if (deviceId) {
-        global.ADMIN_DEVICE_ID = deviceId;
-        console.log("🔒 Admin Device Locked to:", deviceId);
-    }
-  }
+  const token = authHeader.split(" ")[1];
 
-  // Check 3: Device Match
-  if (global.ADMIN_DEVICE_ID && deviceId !== global.ADMIN_DEVICE_ID) {
-    return res.status(403).json({ message: "This device is not authorized as Admin" });
+  try {
+      console.log("🔍 Auth Header:", authHeader);
+      // Verify JWT
+      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'safebite_secure_jwt_key');
+      console.log("✅ JWT Decoded:", decoded);
+      
+      if (decoded.role !== 'admin') {
+          console.log("🚫 Role Mismatch:", decoded.role);
+          return res.status(403).json({ message: "Forbidden. Admin role required." });
+      }
+      
+      // Inject admin details to request
+      req.admin = decoded;
+      console.log("✅ Firewall Passed: req.admin set");
+      next();
+  } catch (error) {
+      console.error("❌ JWT Verification Error:", error.message);
+      return res.status(401).json({ message: "Session expired or invalid token." });
   }
-
-  next();
 };
 
 // ✅ FIX: Export object format mein kiya

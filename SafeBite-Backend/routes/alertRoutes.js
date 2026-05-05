@@ -1,11 +1,9 @@
 const express = require("express");
 const router = express.Router();
-const Alert = require("../models/Alert");
+const { getActiveAlerts } = require('../controllers/alertController');
 
-// get active alerts
-router.get("/", async (req, res) => {
-  const alerts = await Alert.find({ expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 });
-  res.json({ data: alerts });
-});
+// @desc    Get Active Alerts for Users
+// @route   GET /api/alerts
+router.get("/", getActiveAlerts);
 
 module.exports = router;

@@ -1,11 +1,14 @@
 const User = require('../models/userModel');
 const Product = require('../models/productModel');
-const { calculateRisk } = require('../utils/riskEngine'); // To recalculate score dynamically
+const { calculateRisk } = require('../utils/riskEngine');
+const { extractDeviceId } = require('../utils/deviceHelper');
+
 
 // 1. GET USER PROFILE (Includes Streak Data)
 const getUserProfile = async (req, res) => {
     try {
-        const { deviceId } = req.params;
+        const deviceId = extractDeviceId(req);
+        if (!deviceId) return res.status(400).json({ message: "Device ID required" });
         let user = await User.findOne({ deviceId });
 
         if (!user) {
@@ -23,7 +26,9 @@ const getUserProfile = async (req, res) => {
 // 2. UPDATE PROFILE
 const updateProfile = async (req, res) => {
     try {
-        const { deviceId, name, age, gender, conditions, allergens, dietType } = req.body;
+        const deviceId = extractDeviceId(req);
+        if (!deviceId) return res.status(400).json({ message: "Device ID required" });
+        const { name, age, gender, conditions, allergens, dietType } = req.body;
         
         const user = await User.findOneAndUpdate(
             { deviceId },
@@ -43,7 +48,9 @@ const updateProfile = async (req, res) => {
 // 3. SYNC FCM TOKEN
 const syncFcmToken = async (req, res) => {
     try {
-        const { deviceId, token } = req.body;
+        const deviceId = extractDeviceId(req);
+        if (!deviceId) return res.status(400).json({ message: "Device ID required" });
+        const { token } = req.body;
         await User.findOneAndUpdate({ deviceId }, { fcmToken: token }, { upsert: true });
         res.json({ success: true });
     } catch (err) {
@@ -53,8 +60,13 @@ const syncFcmToken = async (req, res) => {
 
 // 4. LOG PRODUCT (STREAK LOGIC HERE 🔥)
 const logProduct = async (req, res) => {
-    const { deviceId, barcode } = req.body;
-    const today = new Date().toISOString().split('T')[0]; // "YYYY-MM-DD"
+    const deviceId = extractDeviceId(req);
+    if (!deviceId) return res.status(400).json({ message: "Device ID required" });
+    const { barcode } = req.body;
+    
+    // ✅ TIMEZONE HANDLING: Local Date instead of UTC Midnight
+    const userTimezone = req.headers['x-timezone'] || 'Asia/Kolkata';
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: userTimezone }).format(new Date()); 
 
     try {
         let user = await User.findOne({ deviceId });
@@ -71,17 +83,30 @@ const logProduct = async (req, res) => {
         // --- STREAK LOGIC START ---
         
         // 1. Check Date Gap
-        const lastDate = user.lastLogDate;
+        const lastDateObj = user.lastLogDate;
+        let lastDateLocal = null;
+        
+        // Convert the saved UTC Date object into the user's local timezone format (YYYY-MM-DD)
+        if (lastDateObj) {
+            lastDateLocal = new Intl.DateTimeFormat('en-CA', { timeZone: userTimezone }).format(lastDateObj);
+        }
+
         let isStreakBroken = false;
         let isNewDay = false;
 
-        if (lastDate !== today) {
+        if (lastDateLocal !== today) {
             isNewDay = true;
-            if (lastDate) {
-                const prev = new Date(lastDate);
+            if (lastDateLocal) {
+                // ✅ BUG FIX: Midnight edge cases and DST safe calculation
+                const prev = new Date(lastDateLocal);
                 const curr = new Date(today);
-                const diffTime = Math.abs(curr - prev);
-                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+                
+                // Ensure strictly midnight UTC comparison
+                prev.setUTCHours(0, 0, 0, 0);
+                curr.setUTCHours(0, 0, 0, 0);
+                
+                const diffTime = curr - prev;
+                const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24)); 
 
                 if (diffDays > 1) {
                     // Missed a day -> Reset Streak
@@ -95,7 +120,9 @@ const logProduct = async (req, res) => {
                 // First ever scan
                 user.currentStreak = 1;
             }
-            user.lastLogDate = today; // Update last active date
+            
+            // ✅ BUG FIX: Store actual JS Date object instead of a String
+            user.lastLogDate = new Date(); 
         }
 
         // --- DAILY LOG UPDATE ---

@@ -8,7 +8,7 @@ const userSchema = new mongoose.Schema({
     // ✅ NEW: Gamification Fields
     currentStreak: { type: Number, default: 0 },
     bestStreak: { type: Number, default: 0 },
-    lastLogDate: { type: String }, // Format: "YYYY-MM-DD" used for date calculation
+    lastLogDate: { type: Date }, // ✅ BUG FIX: Changed from String to Date object for robust timezone calculation
 
     healthProfile: {
         age: { type: Number },
@@ -33,5 +33,8 @@ const userSchema = new mongoose.Schema({
 }, {
     timestamps: true
 });
+
+// ✅ INDEX: Faster lookup for notifications, sparse means only users with tokens are indexed
+userSchema.index({ fcmToken: 1 }, { sparse: true });
 
 module.exports = mongoose.model('User', userSchema);

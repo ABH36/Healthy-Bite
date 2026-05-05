@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Zap, AlertTriangle, ScanLine, Camera } from 'lucide-react'; 
+import { ArrowLeft, Zap, AlertTriangle, ScanLine, Camera, WifiOff, RefreshCw } from 'lucide-react'; 
 import { getDeviceId } from './utils/device';
 
 const Scanner = () => {
@@ -10,6 +10,7 @@ const Scanner = () => {
     const [loading, setLoading] = useState(false);
     const [manualCode, setManualCode] = useState('');
     const [isCameraActive, setIsCameraActive] = useState(true);
+    const [error, setError] = useState(null); // { type: 'network'|'notfound'|'server', msg: '' }
     
     // ✅ Added Key to force re-render/restart scanner
     const [scannerKey, setScannerKey] = useState(0);
@@ -41,16 +42,28 @@ const Scanner = () => {
             scanner.clear(); 
             setIsCameraActive(false);
             setLoading(true);
+            setError(null); // Clear previous errors
             
             if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
 
             try {
-                // ✅ FIX: Added '/barcode/' in URL to match Backend Route
-                const response = await axios.get(`${API_URL}/api/products/barcode/${decodedText}?deviceId=${deviceId}`);
+                const response = await axios.get(`${API_URL}/api/products/barcode/${decodedText}?deviceId=${deviceId}`, {
+                    timeout: 10000 // 10s timeout
+                });
                 handleSuccess(decodedText, response.data);
             } catch (err) {
                 console.error("Scan Error:", err);
-                navigate('/result', { state: { product: null, barcode: decodedText } });
+                if (!err.response) {
+                    // Network error (offline, timeout)
+                    setError({ type: 'network', msg: 'No internet connection. Check your network and try again.' });
+                } else if (err.response.status === 404) {
+                    setError({ type: 'notfound', msg: 'Product not found in database. Try manual entry or scan another product.' });
+                } else if (err.response.status === 429) {
+                    setError({ type: 'server', msg: 'Too many requests. Please wait a moment before scanning again.' });
+                } else {
+                    setError({ type: 'server', msg: 'Server error. Please try again in a moment.' });
+                }
+                setIsCameraActive(false);
             } finally {
                 setLoading(false);
             }
@@ -91,17 +104,31 @@ const Scanner = () => {
         if (!manualCode) return;
         
         setLoading(true);
+        setError(null);
         if (navigator.vibrate) navigator.vibrate(20);
 
         try {
-            // ✅ FIX: Added '/barcode/' in Manual Submit URL too
-            const response = await axios.get(`${API_URL}/api/products/barcode/${manualCode}?deviceId=${deviceId}`);
+            const response = await axios.get(`${API_URL}/api/products/barcode/${manualCode}?deviceId=${deviceId}`, {
+                timeout: 10000
+            });
             handleSuccess(manualCode, response.data);
         } catch (err) {
-            navigate('/result', { state: { product: null, barcode: manualCode } });
+            if (!err.response) {
+                setError({ type: 'network', msg: 'No internet connection. Check your network and try again.' });
+            } else if (err.response.status === 404) {
+                setError({ type: 'notfound', msg: `Barcode "${manualCode}" not found. Please check the number and try again.` });
+            } else {
+                setError({ type: 'server', msg: 'Server error. Please try again.' });
+            }
         } finally {
             setLoading(false);
         }
+    };
+
+    const handleRetry = () => {
+        setError(null);
+        setIsCameraActive(true);
+        setScannerKey(prev => prev + 1);
     };
 
     const handleCameraRefresh = () => {
@@ -113,39 +140,65 @@ const Scanner = () => {
         // 🌑 PREMIUM DARK BACKGROUND
         <div className="fixed inset-0 bg-[#0A0A0A] flex flex-col items-center justify-start overflow-y-auto safe-top safe-bottom">
             
-            {/* 🔙 BACK BUTTON (Dark Glass) */}
+            {/* 🔙 BACK BUTTON (Hyper Compact) */}
             <button 
                 onClick={() => navigate('/')} 
-                className="absolute top-6 left-6 z-50 bg-black/40 backdrop-blur-xl border border-white/10 p-3.5 rounded-full text-white hover:bg-white/10 transition-all active:scale-90 shadow-xl"
+                className="absolute top-4 left-4 z-50 bg-black/40 backdrop-blur-xl border border-white/5 p-2 rounded-lg text-white active:scale-90"
             >
-                <ArrowLeft size={24} />
+                <ArrowLeft size={18} />
             </button>
 
-            {/* 📸 CAMERA REFRESH ICON (Dark Glass) */}
+            {/* 📸 CAMERA REFRESH (Hyper Compact) */}
             <button 
                 onClick={handleCameraRefresh} 
-                className="absolute top-6 right-6 z-50 bg-black/40 backdrop-blur-xl border border-white/10 p-3.5 rounded-full text-white hover:bg-white/10 transition-all active:scale-90 shadow-xl"
+                className="absolute top-4 right-4 z-50 bg-black/40 backdrop-blur-xl border border-white/5 p-2 rounded-lg text-white active:scale-90"
             >
-                <Camera size={24} />
+                <Camera size={18} />
             </button>
 
-            {/* 📸 SCANNER AREA */}
-            <div className="relative w-full max-w-md mt-24 px-4">
+            {/* 📸 SCANNER AREA (Hyper Compact) */}
+            <div className="relative w-full max-w-md mt-16 px-4">
                 
                 {/* Status Text */}
-                <div className="text-center mb-8 animate-fade-in-up">
-                    <h1 className="text-3xl font-black text-white tracking-tight">Scan Product</h1>
-                    <p className="text-gray-400 text-sm mt-2 font-medium">Align the barcode within the frame</p>
+                <div className="text-center mb-4 animate-fade-in-up">
+                    <h1 className="text-2xl font-black text-white tracking-tighter">Scan Product</h1>
+                    <p className="text-gray-500 text-[11px] mt-1 font-medium tracking-tight">Align barcode in frame</p>
                 </div>
 
-                {/* Camera Frame (Neon Glow) */}
-                <div className="relative rounded-[2rem] overflow-hidden shadow-[0_0_50px_-10px_rgba(29,191,115,0.2)] border border-white/10 bg-gray-900 ring-1 ring-white/5">
+                {/* Camera Frame (Hyper Compact) */}
+                <div className="relative rounded-xl overflow-hidden border border-white/5 bg-gray-900">
                     
                     {/* Loading State Overlay */}
                     {loading && (
                         <div className="absolute inset-0 z-30 bg-[#0A0A0A]/90 backdrop-blur-sm flex flex-col items-center justify-center text-white">
-                            <div className="w-16 h-16 border-4 border-[#1DBF73] border-t-transparent rounded-full animate-spin mb-4 shadow-[0_0_20px_rgba(29,191,115,0.4)]"></div>
-                            <p className="font-bold animate-pulse tracking-widest text-xs uppercase text-[#1DBF73]">Analysing Purity...</p>
+                            <div className="w-12 h-12 border-4 border-[#1DBF73] border-t-transparent rounded-full animate-spin mb-3"></div>
+                            <p className="font-bold animate-pulse tracking-widest text-[10px] uppercase text-[#1DBF73]">Analysing...</p>
+                        </div>
+                    )}
+
+                    {/* Error State Overlay */}
+                    {error && !loading && (
+                        <div className="absolute inset-0 z-30 bg-[#0A0A0A]/95 backdrop-blur-sm flex flex-col items-center justify-center text-white p-4">
+                            <div className={`p-3 rounded-xl mb-3 ${
+                                error.type === 'network' ? 'bg-yellow-500/20 text-yellow-400' :
+                                error.type === 'notfound' ? 'bg-blue-500/20 text-blue-400' :
+                                'bg-red-500/20 text-red-400'
+                            }`}>
+                                {error.type === 'network' ? <WifiOff size={24} /> : <AlertTriangle size={24} />}
+                            </div>
+                            <p className="font-bold text-xs text-center mb-1">
+                                {error.type === 'network' ? 'No Connection' :
+                                 error.type === 'notfound' ? 'Not Found' : 'Failed'}
+                            </p>
+                            <p className="text-[10px] text-gray-500 text-center leading-tight mb-4 max-w-[180px]">
+                                {error.msg}
+                            </p>
+                            <button
+                                onClick={handleRetry}
+                                className="flex items-center gap-2 bg-[#1DBF73] text-black font-bold px-4 py-2 rounded-lg text-xs active:scale-95"
+                            >
+                                <RefreshCw size={14} /> Retry
+                            </button>
                         </div>
                     )}
 
@@ -153,41 +206,39 @@ const Scanner = () => {
                     {isCameraActive && !loading && (
                         <div className="absolute inset-0 z-20 pointer-events-none">
                             {/* Corner Markers */}
-                            <div className="absolute top-6 left-6 w-10 h-10 border-t-[4px] border-l-[4px] border-[#1DBF73] rounded-tl-2xl shadow-[0_0_10px_#1DBF73]"></div>
-                            <div className="absolute top-6 right-6 w-10 h-10 border-t-[4px] border-r-[4px] border-[#1DBF73] rounded-tr-2xl shadow-[0_0_10px_#1DBF73]"></div>
-                            <div className="absolute bottom-6 left-6 w-10 h-10 border-b-[4px] border-l-[4px] border-[#1DBF73] rounded-bl-2xl shadow-[0_0_10px_#1DBF73]"></div>
-                            <div className="absolute bottom-6 right-6 w-10 h-10 border-b-[4px] border-r-[4px] border-[#1DBF73] rounded-br-2xl shadow-[0_0_10px_#1DBF73]"></div>
+                            <div className="absolute top-4 left-4 w-8 h-8 border-t-[3px] border-l-[3px] border-[#1DBF73] rounded-tl-lg"></div>
+                            <div className="absolute top-4 right-4 w-8 h-8 border-t-[3px] border-r-[3px] border-[#1DBF73] rounded-tr-lg"></div>
+                            <div className="absolute bottom-4 left-4 w-8 h-8 border-b-[3px] border-l-[3px] border-[#1DBF73] rounded-bl-lg"></div>
+                            <div className="absolute bottom-4 right-4 w-8 h-8 border-b-[3px] border-r-[3px] border-[#1DBF73] rounded-br-lg"></div>
                             
-                            {/* Moving Laser Line */}
-                            <div className="absolute left-0 right-0 h-[2px] bg-[#1DBF73] shadow-[0_0_20px_#1DBF73] animate-[scan_2s_ease-in-out_infinite]"></div>
+                            <div className="absolute left-0 right-0 h-[2px] bg-[#1DBF73]/60 shadow-[0_0_15px_#1DBF73] animate-[scan_2.5s_ease-in-out_infinite]"></div>
                         </div>
                     )}
                     
-                    {/* The Actual Camera Feed */}
-                    <div id="reader" className="w-full h-[380px] bg-black"></div>
+                    <div id="reader" className="w-full h-[300px] bg-black"></div>
                 </div>
             </div>
 
-            {/* 👇 MANUAL ENTRY SECTION */}
-            <div className="w-full max-w-md px-6 mt-10 pb-32 animate-fade-in-up" style={{animationDelay: '0.1s'}}>
+            {/* 👇 MANUAL ENTRY (Hyper Compact) */}
+            <div className="w-full max-w-md px-4 mt-6 pb-20 animate-fade-in-up">
                 
-                <div className="flex items-center gap-4 mb-6">
-                    <div className="h-px bg-white/10 flex-1"></div>
-                    <span className="text-[10px] text-gray-500 font-bold uppercase tracking-[0.2em]">Manual Entry</span>
-                    <div className="h-px bg-white/10 flex-1"></div>
+                <div className="flex items-center gap-3 mb-4">
+                    <div className="h-px bg-white/5 flex-1"></div>
+                    <span className="text-[9px] text-gray-600 font-bold uppercase tracking-widest">Manual</span>
+                    <div className="h-px bg-white/5 flex-1"></div>
                 </div>
 
                 <form onSubmit={handleManualSubmit} className="relative group">
-                    <div className="absolute inset-y-0 left-5 flex items-center pointer-events-none">
-                        <ScanLine size={20} className="text-gray-500 group-focus-within:text-[#1DBF73] transition-colors" />
+                    <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
+                        <ScanLine size={18} className="text-gray-600" />
                     </div>
                     
                     <input 
                         type="text" 
                         inputMode="numeric" 
                         pattern="[0-9]*"
-                        placeholder="Type barcode digits..." 
-                        className="w-full bg-white/5 border border-white/10 rounded-2xl pl-14 pr-14 py-5 text-white placeholder-gray-600 outline-none focus:border-[#1DBF73]/50 focus:bg-white/10 transition-all font-mono tracking-widest text-lg shadow-inner"
+                        placeholder="Type barcode..." 
+                        className="w-full bg-white/5 border border-white/5 rounded-xl pl-12 pr-12 py-3 text-white placeholder-gray-800 outline-none transition-all font-mono tracking-tight text-base shadow-inner"
                         value={manualCode}
                         onChange={(e) => setManualCode(e.target.value)}
                     />
@@ -195,9 +246,9 @@ const Scanner = () => {
                     <button 
                         type="submit" 
                         disabled={!manualCode}
-                        className="absolute right-2.5 top-2.5 bottom-2.5 aspect-square bg-[#1DBF73] disabled:bg-white/5 text-black disabled:text-gray-600 rounded-xl flex items-center justify-center transition-all active:scale-95 hover:bg-[#15a362] shadow-lg disabled:shadow-none"
+                        className="absolute right-2 top-2 bottom-2 aspect-square bg-[#1DBF73] disabled:bg-white/5 text-black disabled:text-gray-800 rounded-lg flex items-center justify-center active:scale-95"
                     >
-                        <Zap size={22} fill="currentColor" />
+                        <Zap size={18} fill="currentColor" />
                     </button>
                 </form>
 

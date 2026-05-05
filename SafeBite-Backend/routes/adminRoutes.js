@@ -1,4 +1,5 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const router = express.Router();
 
 // ✅ FIX: Using Destructuring because adminFirewall exports { protectAdmin }
@@ -7,21 +8,40 @@ const { protectAdmin } = require("../middlewares/adminFirewall");
 const { 
     getDashboardStats, 
     getPendingReports, 
-    resolveReport,
-    createAlert,
-    getAllAdminAlerts,
-    deleteAlert
+    resolveReport
 } = require('../controllers/adminController');
 
-// 🔒 Apply Firewall to ALL Admin Routes
+const { 
+    createAlert, 
+    getHistory: getAllAdminAlerts, 
+    deleteAlert 
+} = require('../controllers/alertController');
+
+// ✅ NEW: JWT Login Route (Publicly Accessible)
+router.post('/login', (req, res) => {
+    const { secret, deviceId } = req.body;
+    if (secret === (process.env.ADMIN_SECRET || 'SAFEBITE_SUPER_ADMIN_2025')) {
+        // Generate short-lived JWT token
+        const token = jwt.sign(
+            { role: 'admin', deviceId }, 
+            process.env.JWT_SECRET || 'safebite_secure_jwt_key', 
+            { expiresIn: '8h' }
+        );
+        res.json({ success: true, token });
+    } else {
+        res.status(401).json({ message: "Invalid Admin Credentials" });
+    }
+});
+
+// 🔒 Apply Firewall to ALL OTHER Admin Routes
 router.use(protectAdmin);
 
-// ✅ NEW: Verify Route (Frontend Admin Login ke liye jaruri hai)
+// ✅ Verified Check (Returns if JWT is valid)
 router.post('/verify', (req, res) => {
     res.json({ 
         success: true, 
-        message: "✅ Admin Verified Successfully",
-        adminId: global.ADMIN_DEVICE_ID || "Session Active"
+        message: "✅ Token Verified Successfully",
+        adminId: req.admin?.deviceId || "Session Active"
     });
 });
 

@@ -27,6 +27,13 @@ const Result = () => {
     const [reportSuccess, setReportSuccess] = useState(false);
     const [logAdded, setLogAdded] = useState(false);
     const [isReportingMissing, setIsReportingMissing] = useState(false);
+    
+    // 💬 COMMUNITY REVIEWS STATE
+    const [reviews, setReviews] = useState([]);
+    const [reviewSummary, setReviewSummary] = useState({ avgHealth: 0, avgTaste: 0, total: 0 });
+    const [showReviewForm, setShowReviewForm] = useState(false);
+    const [newReview, setNewReview] = useState({ healthRating: 5, tasteRating: 5, comment: '' });
+    const [isPostingReview, setIsPostingReview] = useState(false);
 
     // ✅ FIX: Safe Destructuring
     const product = location.state?.product || null;
@@ -51,8 +58,41 @@ const Result = () => {
     // ✅ Detox Tip
     const detoxTip = getDetoxAdvice(harmfulIngredients);
 
-    // Scroll to top
-    useEffect(() => { window.scrollTo(0, 0); }, []);
+    // Scroll to top & Trigger Vibration for Health Alerts & Fetch Reviews
+    useEffect(() => { 
+        window.scrollTo(0, 0); 
+        
+        if (healthAlert && navigator.vibrate) {
+            navigator.vibrate([500, 200, 500, 200, 500]);
+        }
+
+        if (product) fetchReviews();
+    }, [healthAlert, product]);
+
+    const fetchReviews = async () => {
+        try {
+            const res = await axios.get(`${API_URL}/api/reviews/${product.barcode}`);
+            setReviews(res.data.data);
+            setReviewSummary(res.data.summary);
+        } catch (e) { console.error("Review Fetch Error", e); }
+    };
+
+    const submitReview = async (e) => {
+        e.preventDefault();
+        if (!newReview.comment.trim()) return;
+        setIsPostingReview(true);
+        try {
+            await axios.post(`${API_URL}/api/reviews`, {
+                barcode: product.barcode,
+                deviceId,
+                ...newReview
+            });
+            setNewReview({ healthRating: 5, tasteRating: 5, comment: '' });
+            setShowReviewForm(false);
+            fetchReviews();
+        } catch (e) { alert("Failed to post review"); }
+        finally { setIsPostingReview(false); }
+    };
 
     // --- HELPER: Check if ingredient is harmful ---
     const getIngredientStatus = (ingName) => {
@@ -99,7 +139,7 @@ const Result = () => {
         RED: { bg: 'bg-red-900/40', text: 'text-red-400', border: 'border-red-500/30', icon: ShieldAlert, label: t.dangerous, gradient: 'from-red-500/20 to-transparent', glow: 'shadow-red-500/50' },
         YELLOW: { bg: 'bg-yellow-900/40', text: 'text-yellow-400', border: 'border-yellow-500/30', icon: AlertTriangle, label: t.moderateRisk, gradient: 'from-yellow-500/20 to-transparent', glow: 'shadow-yellow-500/50' },
         GREEN: { bg: 'bg-green-900/40', text: 'text-[#1DBF73]', border: 'border-[#1DBF73]/30', icon: ShieldCheck, label: t.safeToEat, gradient: 'from-[#1DBF73]/20 to-transparent', glow: 'shadow-[#1DBF73]/50' },
-        SAFE: { bg: 'bg-blue-900/40', text: 'text-blue-400', border: 'border-blue-500/30', icon: CheckCircle, label: "SAFE (External)", gradient: 'from-blue-500/20 to-transparent', glow: 'shadow-blue-500/50' }
+        SAFE: { bg: 'bg-blue-900/40', text: 'text-blue-400', border: 'border-blue-500/30', icon: CheckCircle, label: t.safeToEat, gradient: 'from-blue-500/20 to-transparent', glow: 'shadow-blue-500/50' }
     }[status] || { bg: 'bg-gray-900', text: 'text-gray-400', border: 'border-gray-500', icon: Info, label: 'Unknown', gradient: '', glow: '' };
 
     const StatusIcon = theme.icon;
@@ -109,45 +149,76 @@ const Result = () => {
     const handleShare = async () => { if (navigator.share) await navigator.share({ title: 'SafeBite', text: `Check ${name} on SafeBite!`, url: 'https://safebite.app' }); };
     const submitReport = async () => { setIsSubmitting(true); try { await axios.post(`${API_URL}/api/report`, { deviceId, barcode: product.barcode, productName: name, issueType: reportIssue, description: reportDesc }); setReportSuccess(true); setTimeout(() => { setShowReportModal(false); setReportSuccess(false); }, 2000); } catch (e) { alert("Failed"); } setIsSubmitting(false); };
     const handleBack = () => { if (location.state?.fromLibrary) navigate('/library'); else navigate(-1); };
+    
+    const handleCompare = () => {
+        const compareItem = JSON.parse(localStorage.getItem('safebite_compare_item') || 'null');
+        
+        if (compareItem) {
+            if (compareItem.barcode === product.barcode) {
+                alert(lang === 'hi' ? "यह प्रोडक्ट पहले से ही तुलना में है।" : "This product is already in comparison.");
+                return;
+            }
+            navigate('/compare', { state: { product } });
+        } else {
+            localStorage.setItem('safebite_compare_item', JSON.stringify(product));
+            alert(lang === 'hi' ? "तुलना के लिए तैयार! अब दूसरा प्रोडक्ट स्कैन करें।" : "Ready to compare! Now scan another product.");
+            navigate('/scan');
+        }
+    };
+
+    const hasCompareItem = localStorage.getItem('safebite_compare_item') !== null;
+    const compareItemName = hasCompareItem ? JSON.parse(localStorage.getItem('safebite_compare_item')).name : '';
 
     return (
         <div className="w-full bg-[#0A0A0A] relative min-h-full pt-20 pb-20 overflow-x-hidden safe-top">
             
-            {/* HEADER */}
-            <div className={`relative ${theme.bg} pb-12 rounded-b-[3rem] border-b ${theme.border} overflow-hidden`}>
+            {/* HEADER (Hyper Compact) */}
+            <div className={`relative ${theme.bg} pb-8 rounded-b-[2rem] border-b ${theme.border} overflow-hidden`}>
                 <div className={`absolute inset-0 bg-gradient-to-b ${theme.gradient} opacity-50`}></div>
                 
-                <div className="p-4 flex items-center justify-between relative z-10">
-                    <button onClick={handleBack} className="bg-black/20 backdrop-blur-md border border-white/10 p-2.5 rounded-full text-white hover:bg-white/10 transition-transform active:scale-90"><ArrowLeft size={24} /></button>
-                    <span className="text-[10px] font-bold tracking-[0.2em] text-white/40 uppercase">{t.analysisReport}</span>
-                    <button onClick={() => setShowReportModal(true)} className="bg-black/20 backdrop-blur-md border border-white/10 p-2.5 rounded-full text-white/60 hover:text-white transition-transform active:scale-90"><Flag size={20} /></button>
+                <div className="p-3 flex items-center justify-between relative z-10">
+                    <button onClick={handleBack} className="bg-black/20 backdrop-blur-md border border-white/5 p-2 rounded-lg text-white active:scale-90"><ArrowLeft size={20} /></button>
+                    <span className="text-[9px] font-black tracking-widest text-white/40 uppercase tracking-tighter">{t.analysisReport}</span>
+                    <button onClick={() => setShowReportModal(true)} className="bg-black/20 backdrop-blur-md border border-white/5 p-2 rounded-lg text-white/60 active:scale-90"><Flag size={18} /></button>
                 </div>
 
-                <div className="flex flex-col items-center mt-4 px-6 text-center relative z-10">
+                <div className="flex flex-col items-center mt-2 px-6 text-center relative z-10">
                     
-                    {/* Personalized Alert */}
+                    {/* 🔥 ENHANCED PERSONALIZED ALERT (RED ALERT) */}
                     {healthAlert && (
-                        <div className="mb-6 animate-pulse w-full max-w-xs">
-                            <div className="bg-red-900/90 border border-red-500 p-4 rounded-2xl shadow-[0_0_30px_rgba(239,68,68,0.5)] flex flex-col items-center gap-2">
-                                <div className="flex items-center gap-2 text-white font-black text-sm uppercase tracking-wide"><Skull size={18} /> Health Hazard</div>
-                                <p className="text-white text-xs font-bold leading-tight bg-red-500/20 px-3 py-1.5 rounded-lg border border-red-500/30">{healthAlert.msg}</p>
+                        <div className="mb-4 w-full max-w-xs">
+                            <div className="bg-red-600 border-2 border-white p-3 rounded-2xl flex flex-col items-center gap-2 relative overflow-hidden">
+                                <h2 className="text-white font-black text-sm uppercase tracking-tighter relative z-10">CRITICAL ALERT</h2>
+                                <p className="text-white text-[10px] font-bold leading-tight bg-black/20 px-3 py-2 rounded-xl border border-white/20 text-center relative z-10">
+                                    {healthAlert.msg}
+                                </p>
                             </div>
                         </div>
                     )}
 
-                    <div className={`bg-black/30 p-5 rounded-full mb-5 ring-1 ring-white/10 backdrop-blur-xl ${theme.glow}`}>
-                        <StatusIcon size={64} className={theme.text} />
+                    <div className={`bg-black/30 p-4 rounded-full mb-3 ring-1 ring-white/10 backdrop-blur-xl ${theme.glow}`}>
+                        <StatusIcon size={48} className={theme.text} />
                     </div>
-                    <h1 className={`text-4xl font-black ${theme.text} tracking-tighter`}>{theme.label}</h1>
-                    <p className="text-white font-bold text-lg mt-3 leading-snug">{name}</p>
-                    <p className="text-gray-400 text-sm mt-1 mb-6 font-medium uppercase tracking-wide">{brand}</p>
+                    <h1 className={`text-2xl font-black ${theme.text} tracking-tighter uppercase`}>{theme.label}</h1>
+                    <p className="text-white font-black text-base mt-1 tracking-tight leading-snug">{name}</p>
+                    <p className="text-gray-500 text-[10px] font-bold uppercase tracking-tight">{brand}</p>
 
-                    <div className="flex gap-3 w-full max-w-xs justify-center">
-                        <button onClick={handleLog} disabled={logAdded} className={`flex-1 flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl font-bold shadow-lg border border-white/5 transition-all active:scale-95 ${logAdded ? 'bg-green-500/20 text-green-400' : 'bg-white text-black'}`}>
-                            {logAdded ? <Check size={18} /> : <Plus size={18} />} <span>{logAdded ? t.addedLog : t.iAteThis}</span>
-                        </button>
-                        <button onClick={handleShare} className="flex-1 flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl font-bold shadow-lg bg-[#1DBF73] text-black hover:bg-[#15a362] transition-all active:scale-95">
-                            <Share2 size={20} /> <span>Share</span>
+                    <div className="flex flex-col gap-2 w-full max-w-[280px] justify-center mt-4">
+                        <div className="flex gap-2 w-full">
+                            <button onClick={handleLog} disabled={logAdded} className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl font-black text-xs shadow-lg transition-all active:scale-95 ${logAdded ? 'bg-green-500/20 text-green-400 border border-green-500/20' : 'bg-white text-black'}`}>
+                                {logAdded ? <Check size={14} /> : <Plus size={14} />} <span>{logAdded ? t.addedLog : t.iAteThis}</span>
+                            </button>
+                            <button onClick={handleShare} className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl font-black text-xs shadow-lg bg-[#1DBF73] text-black active:scale-95">
+                                <Share2 size={14} /> <span>Share</span>
+                            </button>
+                        </div>
+                        
+                        <button 
+                            onClick={handleCompare} 
+                            className={`w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl font-black text-xs shadow-lg transition-all active:scale-95 border border-white/5 mb-2 ${hasCompareItem ? 'bg-indigo-600 text-white' : 'bg-white/5 text-gray-400'}`}
+                        >
+                            <Zap size={14} fill={hasCompareItem ? "currentColor" : "none"} />
+                            <span>{hasCompareItem ? `${lang === 'hi' ? 'तुलना:' : 'Compare:'} ${compareItemName.split(' ')[0]}` : (lang === 'hi' ? 'तुलना के लिए जोड़ें' : 'Add to Compare')}</span>
                         </button>
                     </div>
                 </div>
@@ -159,21 +230,21 @@ const Result = () => {
                 )}
             </div>
 
-            {/* CONTENT */}
-            <div className="px-5 -mt-6 relative z-10 space-y-6 max-w-md mx-auto">
+            {/* CONTENT (Hyper Compact) */}
+            <div className="px-2 -mt-4 relative z-10 space-y-2 max-w-md mx-auto">
                 
-                {/* 1. UGLY TRUTH CARD (Shown when Full List is OFF) */}
+                {/* 1. UGLY TRUTH CARD (Hyper Compact) */}
                 {!showFullIngredients && (
-                    <div className="bg-[#121212] rounded-[2rem] p-6 shadow-2xl border border-white/5 animate-fade-in">
-                        <div className="flex justify-between items-center mb-5">
-                            <h3 className="font-bold text-white text-lg">{t.uglyTruth}</h3>
+                    <div className="bg-[#121212] rounded-lg p-2.5 shadow-xl border border-white/5 animate-fade-in">
+                        <div className="flex justify-between items-center mb-3">
+                            <h3 className="font-bold text-white text-base">{t.uglyTruth}</h3>
                             <span className="bg-red-500/10 text-red-400 border border-red-500/20 text-[10px] font-black px-2.5 py-1 rounded-lg uppercase">
                                 {harmfulIngredients.length} {t.toxins}
                             </span>
                         </div>
 
                         {detoxTip && status !== 'GREEN' && (
-                            <div className="mb-6 bg-indigo-900/20 border border-indigo-500/30 p-4 rounded-2xl flex gap-3 items-start">
+                            <div className="mb-3 bg-indigo-900/10 border border-indigo-500/20 p-2.5 rounded-xl flex gap-2 items-start">
                                 <Zap className="text-indigo-400 shrink-0 mt-0.5" size={18} />
                                 <div>
                                     <h4 className="text-white font-bold text-xs uppercase tracking-wider mb-1">{detoxTip.title}</h4>
@@ -183,31 +254,31 @@ const Result = () => {
                         )}
 
                         {harmfulIngredients.length > 0 ? (
-                            <div className="space-y-3">
+                            <div className="space-y-2">
                                 {harmfulIngredients.map((ing, index) => (
-                                    <div key={index} onClick={() => setExpandedId(expandedId === index ? null : index)} className={`border rounded-2xl overflow-hidden transition-all ${expandedId === index ? 'bg-white/5 border-white/10' : 'bg-black/40 border-white/5 hover:border-white/10'}`}>
-                                        <div className="p-4 flex items-center gap-3 cursor-pointer">
-                                            <div className="bg-black/50 p-2.5 rounded-xl border border-white/5">
+                                    <div key={index} onClick={() => setExpandedId(expandedId === index ? null : index)} className={`border rounded-lg overflow-hidden transition-all ${expandedId === index ? 'bg-white/5 border-white/10' : 'bg-black/40 border-white/5 hover:border-white/10'}`}>
+                                        <div className="p-2 flex items-center gap-2 cursor-pointer">
+                                            <div className="bg-black/50 p-1.5 rounded-lg border border-white/5">
                                                 {getRiskIcon(ing.riskCategory)}
                                             </div>
                                             <div className="flex-1">
-                                                <h4 className="font-bold text-gray-200 capitalize text-sm">{ing.name}</h4>
-                                                <p className={`text-[10px] font-bold mt-0.5 uppercase ${theme.text}`}>{translateRisk(ing.riskCategory, lang)}</p>
+                                                <h4 className="font-bold text-gray-200 capitalize text-xs">{ing.name}</h4>
+                                                <p className={`text-[9px] font-bold mt-0.5 uppercase ${theme.text}`}>{translateRisk(ing.riskCategory, lang)}</p>
                                             </div>
-                                            {expandedId === index ? <ChevronUp size={16} className="text-gray-500"/> : <ChevronDown size={16} className="text-gray-500"/>}
+                                            {expandedId === index ? <ChevronUp size={14} className="text-gray-500"/> : <ChevronDown size={14} className="text-gray-500"/>}
                                         </div>
                                         {expandedId === index && (
-                                            <div className="px-4 pb-5 pt-0 text-sm text-gray-400 border-t border-white/5 mt-2 pt-3">
-                                                <p className="leading-relaxed text-xs"><span className="font-bold text-white block mb-1">{t.whyBad}</span> {ing.description}</p>
+                                            <div className="px-3 pb-4 pt-0 text-gray-400 border-t border-white/5 mt-1 pt-2">
+                                                <p className="leading-snug text-[11px]"><span className="font-bold text-white block mb-0.5 text-[10px] uppercase tracking-wider">{t.whyBad}</span> {ing.description}</p>
                                             </div>
                                         )}
                                     </div>
                                 ))}
                             </div>
                         ) : (
-                            <div className="text-center py-8 bg-green-900/10 rounded-2xl border border-green-500/20 border-dashed">
-                                <ShieldCheck className="mx-auto text-[#1DBF73] mb-2" size={32} />
-                                <p className="text-[#1DBF73] font-bold text-sm">Clean Label! No Toxins Found.</p>
+                            <div className="text-center py-6 bg-green-900/10 rounded-xl border border-green-500/20 border-dashed">
+                                <ShieldCheck className="mx-auto text-[#1DBF73] mb-2" size={24} />
+                                <p className="text-[#1DBF73] font-bold text-xs">Clean Label! No Toxins Found.</p>
                             </div>
                         )}
                     </div>
@@ -251,27 +322,46 @@ const Result = () => {
                     {showFullIngredients ? "Hide Full List" : "View All Ingredients"}
                 </button>
 
-                {/* ALTERNATIVES */}
+                {/* 🌟 3. SAFE SWAPS (SMART ALTERNATIVES) */}
                 {!showFullIngredients && alternatives.length > 0 && status !== 'GREEN' && (
                     <div className="animate-fade-in-up">
-                        <div className="flex items-center gap-2 mb-4 px-2">
-                            <Leaf className="text-[#1DBF73]" size={18} />
-                            <h3 className="font-bold text-white text-lg">{t.saferOptions}</h3>
+                        <div className="flex items-center justify-between mb-3 px-1">
+                            <div className="flex items-center gap-2">
+                                <Leaf className="text-[#1DBF73]" size={16} />
+                                <h3 className="font-bold text-white text-base">{t.saferOptions}</h3>
+                            </div>
+                            <span className="text-[9px] font-black text-gray-600 uppercase tracking-widest bg-white/5 px-2.5 py-1 rounded-lg">Swaps</span>
                         </div>
-                        <div className="space-y-3">
+                        
+                        <div className="space-y-2.5">
                             {alternatives.map((alt, index) => (
-                                <div key={index} onClick={() => navigate('/result', { state: { product: alt, barcode: alt.barcode } })} className="bg-[#121212] rounded-2xl p-4 shadow-lg border border-white/5 flex items-center gap-4 hover:border-[#1DBF73]/30 transition-colors cursor-pointer active:scale-95">
-                                    <div className="w-14 h-14 bg-white/5 rounded-xl overflow-hidden shrink-0 border border-white/5">
-                                        <img src={alt.image || "https://placehold.co/100"} alt={alt.name} className="w-full h-full object-cover opacity-80"/>
+                                <div 
+                                    key={index} 
+                                    onClick={() => navigate('/result', { state: { product: alt, barcode: alt.barcode } })} 
+                                    className="bg-white/5 rounded-2xl p-3 shadow-xl border border-white/5 flex items-center gap-4 hover:border-brand-green/30 transition-all cursor-pointer active:scale-95 relative overflow-hidden group"
+                                >
+                                    <div className="relative w-12 h-12 bg-white/5 rounded-xl overflow-hidden shrink-0 border border-white/10 shadow-inner">
+                                        <img 
+                                            src={alt.image || "/product_placeholder.png"} 
+                                            alt={alt.name} 
+                                            className="w-full h-full object-cover opacity-90 group-hover:scale-110 transition-transform duration-500"
+                                            onError={(e) => { e.target.src = "/product_placeholder.png"; }}
+                                        />
                                     </div>
-                                    <div className="flex-1">
-                                        <h4 className="font-bold text-white text-sm truncate">{alt.name}</h4>
-                                        <p className="text-gray-500 text-[10px] mt-1 font-medium uppercase truncate">{alt.brand}</p>
-                                        <div className="mt-2 inline-flex items-center gap-1 bg-[#1DBF73]/10 text-[#1DBF73] px-2 py-0.5 rounded-md text-[10px] font-bold border border-[#1DBF73]/20">
-                                            <ShieldCheck size={10} /> {t.safeChoice}
+                                    
+                                    <div className="flex-1 relative z-10">
+                                        <div className="flex items-center gap-2 mb-0.5">
+                                            <h4 className="font-bold text-white text-[13px] truncate max-w-[120px]">{alt.name}</h4>
+                                            <div className="bg-brand-green text-black px-1.5 py-0.5 rounded text-[8px] font-black uppercase flex items-center gap-0.5">
+                                                <ShieldCheck size={10} /> Safe
+                                            </div>
                                         </div>
+                                        <p className="text-gray-500 text-[10px] font-bold uppercase tracking-tight truncate">{alt.brand}</p>
                                     </div>
-                                    <ArrowRight size={16} className="text-gray-500" />
+
+                                    <div className="bg-white/5 p-2 rounded-full border border-white/5 text-gray-500 group-hover:text-brand-green transition-all">
+                                        <ArrowRight size={16} />
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -285,6 +375,80 @@ const Result = () => {
                         <p className="text-blue-200 text-xs font-bold">External Use Product (Not Food)</p>
                     </div>
                 )}
+
+                {/* 💬 COMMUNITY REVIEWS (Hyper Compact) */}
+                <div className="bg-[#121212] rounded-lg p-2.5 shadow-xl border border-white/5 animate-fade-in-up">
+                    <div className="flex justify-between items-center mb-4">
+                        <h3 className="font-bold text-white text-base flex items-center gap-2">
+                            <Share2 size={16} className="text-indigo-400" /> Vibe
+                        </h3>
+                        <button 
+                            onClick={() => setShowReviewForm(!showReviewForm)}
+                            className="text-[10px] font-bold text-[#1DBF73] bg-[#1DBF73]/10 px-2.5 py-1 rounded-lg border border-[#1DBF73]/20"
+                        >
+                            {showReviewForm ? "Cancel" : "Review"}
+                        </button>
+                    </div>
+
+                    {/* Summary Stats */}
+                    {reviewSummary.total > 0 && (
+                        <div className="grid grid-cols-2 gap-3 mb-6">
+                            <div className="bg-white/5 p-3 rounded-2xl border border-white/5 text-center">
+                                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mb-1">Health Score</p>
+                                <p className="text-xl font-black text-white">{reviewSummary.avgHealth} <span className="text-xs text-gray-500">/5</span></p>
+                            </div>
+                            <div className="bg-white/5 p-3 rounded-2xl border border-white/5 text-center">
+                                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mb-1">Taste Score</p>
+                                <p className="text-xl font-black text-white">{reviewSummary.avgTaste} <span className="text-xs text-gray-500">/5</span></p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Review Form */}
+                    {showReviewForm && (
+                        <form onSubmit={submitReview} className="mb-8 space-y-4 bg-black/40 p-5 rounded-2xl border border-white/10 animate-fade-in">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block mb-2">Health (1-5)</label>
+                                    <input type="number" min="1" max="5" value={newReview.healthRating} onChange={(e) => setNewReview({...newReview, healthRating: parseInt(e.target.value)})} className="w-full bg-black border border-white/10 rounded-xl p-2.5 text-white outline-none focus:border-[#1DBF73]" />
+                                </div>
+                                <div>
+                                    <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest block mb-2">Taste (1-5)</label>
+                                    <input type="number" min="1" max="5" value={newReview.tasteRating} onChange={(e) => setNewReview({...newReview, tasteRating: parseInt(e.target.value)})} className="w-full bg-black border border-white/10 rounded-xl p-2.5 text-white outline-none focus:border-[#1DBF73]" />
+                                </div>
+                            </div>
+                            <textarea placeholder="Tell others what you think..." value={newReview.comment} onChange={(e) => setNewReview({...newReview, comment: e.target.value})} className="w-full bg-black border border-white/10 rounded-xl p-3 text-white h-24 outline-none focus:border-[#1DBF73] text-sm" />
+                            <button type="submit" disabled={isPostingReview} className="w-full bg-[#1DBF73] text-black font-black py-3 rounded-xl shadow-lg active:scale-95 transition-all">
+                                {isPostingReview ? "Posting..." : "Post Review"}
+                            </button>
+                        </form>
+                    )}
+
+                    {/* Review List */}
+                    <div className="space-y-4">
+                        {reviews.length > 0 ? reviews.map((rev, idx) => (
+                            <div key={idx} className="border-b border-white/5 pb-4 last:border-0">
+                                <div className="flex justify-between items-start mb-2">
+                                    <h4 className="font-bold text-white text-xs">{rev.userName}</h4>
+                                    <span className="text-[8px] text-gray-600 font-bold uppercase">{new Date(rev.date).toLocaleDateString()}</span>
+                                </div>
+                                <div className="flex gap-3 mb-2">
+                                    <div className="flex items-center gap-1 text-[9px] font-black bg-blue-500/10 text-blue-400 px-2 py-0.5 rounded border border-blue-500/10 uppercase">
+                                        Health {rev.healthRating}
+                                    </div>
+                                    <div className="flex items-center gap-1 text-[9px] font-black bg-orange-500/10 text-orange-400 px-2 py-0.5 rounded border border-orange-500/10 uppercase">
+                                        Taste {rev.tasteRating}
+                                    </div>
+                                </div>
+                                <p className="text-gray-400 text-xs leading-relaxed italic">"{rev.comment}"</p>
+                            </div>
+                        )) : (
+                            <div className="text-center py-6 border border-dashed border-white/10 rounded-2xl">
+                                <p className="text-gray-500 text-xs">No reviews yet. Be the first!</p>
+                            </div>
+                        )}
+                    </div>
+                </div>
 
                 <p className="text-center text-[10px] text-gray-700 pb-8 px-4 leading-relaxed mt-4">
                     {t.legalFooter}
