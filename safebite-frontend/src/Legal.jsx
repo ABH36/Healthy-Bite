@@ -35,7 +35,7 @@ const PAGES = {
                     'Delete all of it there with "Delete my data". It is removed from our database right away. This also takes back your consent.',
                     'You can use the app and scan without adding any details.'
                 ]],
-                ['How long we keep it', ['Until you delete it. If our database provider makes safety copies, they can hold deleted data until those copies expire.']],
+                ['How long we keep it', ['Until you delete it. We also make safety copies of the database in case something breaks. Deleted data can stay in those copies until newer ones replace them, normally within 30 days.']],
                 ['Safety', ['Connections are encrypted and each phone needs its own secret key. No system is perfectly safe. If your data is ever exposed, we will tell you and the authorities as the law requires.']],
                 ['Questions and complaints', ['Write to PixelStack at the email address below. If our answer does not help, you can complain to the Data Protection Board of India.']]
             ],
@@ -64,7 +64,7 @@ const PAGES = {
                     'वहीं "मेरा डेटा हटाएं" से सब हटाएं। यह हमारे डेटाबेस से तुरंत हट जाता है। इससे आपकी सहमति भी वापस हो जाती है।',
                     'कोई जानकारी जोड़े बिना भी आप ऐप और स्कैन इस्तेमाल कर सकते हैं।'
                 ]],
-                ['हम इसे कब तक रखते हैं', ['जब तक आप इसे न हटाएं। अगर हमारा डेटाबेस प्रदाता सुरक्षा कॉपी बनाता है, तो हटाया गया डेटा उन कॉपी के खत्म होने तक उनमें रह सकता है।']],
+                ['हम इसे कब तक रखते हैं', ['जब तक आप इसे न हटाएं। कुछ खराब होने की स्थिति के लिए हम डेटाबेस की सुरक्षा कॉपी भी बनाते हैं। हटाया गया डेटा उन कॉपी में तब तक रह सकता है जब तक नई कॉपी उनकी जगह न ले ले, आम तौर पर 30 दिन के अंदर।']],
                 ['सुरक्षा', ['कनेक्शन एन्क्रिप्टेड हैं और हर फ़ोन की अपनी गुप्त कुंजी है। कोई भी सिस्टम पूरी तरह सुरक्षित नहीं होता। आपका डेटा कभी लीक हुआ तो हम कानून के अनुसार आपको और अधिकारियों को बताएंगे।']],
                 ['सवाल और शिकायत', ['नीचे दिए ईमेल पर PixelStack को लिखें। हमारे जवाब से मदद न मिले तो आप भारत के डेटा संरक्षण बोर्ड से शिकायत कर सकते हैं।']]
             ]

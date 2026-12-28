@@ -48,7 +48,7 @@ const download = async (file, { log = console.log } = {}) => {
     let total = 0;
     let kept = 0;
     try {
-        // Only \n ends a row: names can contain other line separators
+        // A name with a rare line separator breaks its row. Such a row is skipped below.
         for await (const line of readline.createInterface({ input: text, crlfDelay: Infinity })) {
             const cells = line.split('\t');
             if (!columns) {
