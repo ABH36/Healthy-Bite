@@ -1,21 +1,24 @@
 const Report = require('../models/Report');
-const { extractDeviceId } = require('../utils/deviceHelper');
 
 // @desc    Submit a new report
 // @route   POST /api/report
 const submitReport = async (req, res) => {
     try {
-        const deviceId = extractDeviceId(req);
-        const { barcode, productName, issueType, description } = req.body;
+        const { deviceId } = req.user;
+        const { barcode, productName, issueType, description } = req.body || {};
 
         // 1. Basic Validation
-        if (!barcode || !issueType) {
+        const isText = (value) => value === undefined || typeof value === 'string';
+        if (![barcode, productName, issueType, description].every(isText)) {
+            return res.status(400).json({ message: "Invalid report." });
+        }
+        if (!barcode || !issueType || barcode.length > 32) {
             return res.status(400).json({ message: "Barcode and Issue Type are required." });
         }
 
         // 🧹 SANITIZATION: Clean extra spaces
         const cleanDesc = description ? description.trim() : '';
-        const cleanName = productName ? productName.trim() : 'Unknown Product';
+        const cleanName = productName ? productName.trim().slice(0, 200) : 'Unknown Product';
 
         // 🔒 LOCK 1: Spam Protection (Limit Description Length)
         if (cleanDesc.length > 300) {
@@ -28,8 +31,7 @@ const submitReport = async (req, res) => {
             barcode: barcode, 
             issueType: issueType,
             status: 'Pending',
-            // ✅ Optional: Agar deviceId hai to usse bhi check karo (Strict Mode)
-            ...(deviceId && { deviceId: deviceId }) 
+            deviceId
         });
 
         if (existingReport) {
@@ -37,8 +39,8 @@ const submitReport = async (req, res) => {
         }
 
         // Create Report
-        const report = await Report.create({
-            deviceId: deviceId || 'Anonymous', // ✅ Track who reported
+        await Report.create({
+            deviceId,
             barcode,
             productName: cleanName,
             issueType,
@@ -47,8 +49,7 @@ const submitReport = async (req, res) => {
 
         res.status(201).json({ 
             success: true, 
-            message: "Report submitted successfully.",
-            data: report 
+            message: "Report submitted successfully."
         });
 
     } catch (error) {

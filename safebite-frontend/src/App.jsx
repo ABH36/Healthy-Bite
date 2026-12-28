@@ -1,8 +1,7 @@
 import React, { useEffect, useState, Suspense, lazy } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
-import axios from 'axios';
-import { Scan, Search, Activity, Bell, AlertTriangle, Info, Download, Trash2, Clock, Shield, Flame, X, ArrowRight } from 'lucide-react';
-import { getDeviceId } from './utils/device';
+import api from './utils/api';
+import { Scan, Search, Activity, Bell, AlertTriangle, Info, Download, Trash2, Clock, Shield, Flame, X, ArrowRight, Lightbulb } from 'lucide-react';
 import { getLanguage, setLanguage } from './utils/lang';
 
 // Import Static Components
@@ -21,19 +20,18 @@ const About = lazy(() => import('./About'));
 const Compare = lazy(() => import('./Compare')); 
 const Dashboard = lazy(() => import('./Dashboard')); 
 
-import { requestPermission, onMessageListener } from './firebase';
+import { requestPermission, listenForMessages } from './firebase';
+import ErrorBoundary from './ErrorBoundary';
 
 const haptic = () => { if (navigator.vibrate) navigator.vibrate(15); };
 
 // --- 🏠 HOME COMPONENT ---
 const Home = () => {
   const navigate = useNavigate();
-  const API_URL = import.meta.env.VITE_API_URL;
   
   const [todayScore, setTodayScore] = useState(0);
   const [streak, setStreak] = useState(0); 
   const [lang, setLang] = useState(localStorage.getItem('safebite_lang') || getLanguage() || 'en');
-  const [deviceId, setDeviceId] = useState(getDeviceId());
   const [alerts, setAlerts] = useState([]);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [history, setHistory] = useState([]);
@@ -51,12 +49,12 @@ const Home = () => {
   useEffect(() => {
       const fetchCard = async () => {
           try {
-              const res = await axios.get(`${API_URL}/api/content/daily-card?lang=${lang}`);
+              const res = await api.get(`/api/content/daily-card?lang=${lang}`);
               if (res.data.success) setDailyCard(res.data.data);
-          } catch (e) { console.error("Card sync fail"); }
+          } catch { console.error("Card sync fail"); }
       };
       fetchCard();
-  }, [API_URL, lang]);
+  }, [lang]);
 
   useEffect(() => {
       if (loading) {
@@ -70,7 +68,6 @@ const Home = () => {
 
   // Notification Logic... (No changes)
   useEffect(() => {
-      if (!deviceId) return;
       const syncToken = async () => {
           try {
               // ✅ Check if service workers are supported
@@ -80,7 +77,7 @@ const Home = () => {
               if (token) {
                   const isSynced = localStorage.getItem("hb_fcm_synced");
                   if (!isSynced) {
-                      await axios.post(`${API_URL}/api/user/fcm`, { deviceId, token });
+                      await api.post(`/api/user/fcm`, { token });
                       localStorage.setItem("hb_fcm_synced", "true");
                   }
               }
@@ -93,22 +90,23 @@ const Home = () => {
           }
       };
       syncToken();
-      onMessageListener().then(payload => {
+      const stopListening = listenForMessages(payload => {
           if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
           alert(`🚨 ${payload.notification.title}\n${payload.notification.body}`);
-      }).catch(err => console.log('failed: ', err));
+      });
 
       // ✅ Fetch User Name
       const fetchProfile = async () => {
         try {
-            const res = await axios.get(`${API_URL}/api/user/${deviceId}`);
+            const res = await api.get(`/api/user/me`);
             if (res.data?.data?.name) {
                 setUserName(res.data.data.name);
             }
-        } catch (e) { console.warn("Profile fetch failed"); }
+        } catch { console.warn("Profile fetch failed"); }
       };
       fetchProfile();
-  }, [API_URL, deviceId]);
+      return stopListening;
+  }, []);
 
   const toggleLang = () => {
       haptic();
@@ -164,7 +162,7 @@ const Home = () => {
           setCompareItem(localStorage.getItem('safebite_compare_item'));
 
           try {
-              const userRes = await axios.get(`${API_URL}/api/user/${deviceId}`);
+              const userRes = await api.get(`/api/user/me`);
               const data = userRes.data.data;
               
               const today = new Date().toISOString().split('T')[0];
@@ -173,12 +171,12 @@ const Home = () => {
               setTodayScore(log ? log.totalPoisonScore : 0);
               setStreak(data?.currentStreak || 0); // ✅ Set Streak
 
-              const alertRes = await axios.get(`${API_URL}/api/alerts`);
+              const alertRes = await api.get(`/api/alerts`);
               setAlerts(alertRes.data.data);
           } catch (e) { console.error("Error fetching home data:", e); }
       };
       fetchData();
-  }, [API_URL, deviceId]);
+  }, []);
 
   const openHistory = (item) => {
       haptic();
@@ -365,7 +363,7 @@ const Home = () => {
                   </div>
 
                   <h2 className="text-lg font-black text-white leading-tight mb-2 group-hover:text-brand-green transition-colors">
-                      {dailyCard?.title || (lang === 'hi' ? 'सेफबाइट गाइड' : 'SafeBite Guide')}
+                      {dailyCard?.title || (lang === 'hi' ? 'हेल्दीबाइट गाइड' : 'HealthyBite Guide')}
                   </h2>
 
                   <div className="space-y-3">
@@ -425,6 +423,7 @@ function App() {
   return (
     <div className="fixed inset-0 bg-[#0A0A0A] text-sans overflow-hidden flex flex-col">
         <div className={`flex-1 w-full overflow-y-auto overflow-x-hidden ${isScanPage ? '' : 'pb-36'}`}>
+            <ErrorBoundary key={location.pathname}>
             <Suspense fallback={
                 <div className="fixed inset-0 bg-[#0A0A0A] flex flex-col items-center justify-center z-50">
                     <div className="w-12 h-12 border-2 border-brand-green border-t-transparent rounded-full animate-spin mb-4"></div>
@@ -444,6 +443,7 @@ function App() {
                   <Route path="/dashboard" element={<Dashboard />} /> 
                 </Routes>
             </Suspense>
+            </ErrorBoundary>
         </div>
         {!isScanPage && <BottomNav />}
     </div>

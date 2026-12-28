@@ -1,12 +1,25 @@
-const rateLimit = require("express-rate-limit");
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
-module.exports = rateLimit({
-  windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 100, // Reduced from 300 to 100 for better DDoS protection
-  standardHeaders: true, 
-  legacyHeaders: false,
-  message: {
-      success: false,
-      message: "🚨 Anti-DDoS Triggered: Too many requests from this IP. Please try again after 10 minutes."
-  }
+// Render puts Cloudflare in front of the app, and Cloudflare always overwrites this header,
+// so a client cannot fake it there. Anywhere else the header is untrusted and ignored.
+const clientIp = (req) => (process.env.RENDER && req.headers['cf-connecting-ip']) || req.ip;
+
+const limiter = (windowMs, limit, message, extra = {}) => rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(clientIp(req)),
+    message: { success: false, message },
+    ...extra
 });
+
+const MINUTE = 60 * 1000;
+
+module.exports = {
+    clientIp,
+    // Indian mobile networks put many people behind one address, so this is generous.
+    createGeneralLimiter: () => limiter(10 * MINUTE, 1000, 'Too many requests. Please try again in a few minutes.'),
+    createSearchLimiter: () => limiter(MINUTE, 30, 'Too many searches. Please wait a minute.'),
+    createLoginLimiter: () => limiter(15 * MINUTE, 5, 'Too many failed logins. Please try again in 15 minutes.', { skipSuccessfulRequests: true })
+};

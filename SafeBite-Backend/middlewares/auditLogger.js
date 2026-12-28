@@ -1,22 +1,17 @@
-const Audit = require("../models/AdminAudit");
+const Audit = require('../models/AdminAudit');
+const { clientIp } = require('./ipLimiter');
 
+// Mount after protectAdmin so that only real admin actions are recorded.
 module.exports = async (req, res, next) => {
-  // Only log if it's an admin-related route or has an admin token/secret
-  const isToken = req.headers.authorization?.startsWith('Bearer ');
-  const isSecret = req.headers["x-admin-secret"]; // Support for login handshake
-
-  if (!isToken && !isSecret) return next();
-
-  try {
-    await Audit.create({
-      action: `${req.method} ${req.originalUrl}`,
-      adminDevice: req.headers["x-device-id"] || "Unknown",
-      ip: req.ip,
-      route: req.originalUrl
-    });
-  } catch (e) {
-    console.error("Audit Log Fail:", e.message);
-  }
-
-  next();
+    try {
+        await Audit.create({
+            action: `${req.method} ${req.originalUrl}`,
+            adminDevice: req.admin?.deviceId || 'Unknown',
+            ip: clientIp(req),
+            route: req.originalUrl
+        });
+    } catch (e) {
+        console.error('Audit log failed:', e.message);
+    }
+    next();
 };

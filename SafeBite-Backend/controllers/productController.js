@@ -1,7 +1,5 @@
 const Product = require('../models/productModel');
-const User = require('../models/userModel');
 const { calculateRisk } = require('../utils/riskEngine');
-const { extractDeviceId } = require('../utils/deviceHelper');
 const axios = require('axios');
 
 // ✅ SMART ALTERNATIVES: Suggest SAME Category & SAFE Status products only
@@ -37,33 +35,16 @@ const findBetterAlternatives = async (category, currentStatus, currentBrand, use
 const getProductByBarcode = async (req, res) => {
     const { barcode } = req.params;
     
-    // ✅ FIX: Centralized Device ID Extraction
-    const deviceId = extractDeviceId(req);
-
-    console.log(`🔍 SCAN Request: Barcode=${barcode}, DeviceID=${deviceId}`);
+    const userProfile = req.user || null;
 
     try {
         if (!/^[0-9]{8,14}$/.test(barcode)) {
              return res.status(400).json({ message: "Invalid barcode format." });
         }
 
-        // 1. FETCH USER PROFILE
-        let userProfile = null;
-        if (deviceId) {
-            userProfile = await User.findOne({ deviceId });
-            if (userProfile) {
-                console.log(`👤 User Loaded: ${userProfile.name || 'Guest'} (Conditions: ${userProfile.healthProfile?.conditions?.length})`);
-            }
-        }
-
         const cleanBarcode = barcode.trim();
         
-        let product = await Product.findOne({
-            $or: [
-                { barcode: cleanBarcode },
-                { barcode: Number(cleanBarcode) }
-            ]
-        });
+        const product = await Product.findOne({ barcode: cleanBarcode });
 
         let alternatives = [];
 
@@ -86,7 +67,6 @@ const getProductByBarcode = async (req, res) => {
 
             // Step 3: Check for Personal Overrides
             if (personalizedAnalysis.healthAlert || personalizedAnalysis.status === 'RED') {
-                console.log(`🚨 Personal Risk Detected: ${personalizedAnalysis.healthAlert?.msg}`);
                 
                 // FORCE RED if Personal Risk Found
                 finalAnalysis.status = 'RED';
@@ -120,7 +100,7 @@ const getProductByBarcode = async (req, res) => {
 
             return res.json({
                 success: true,
-                source: "SafeBite_Local_DB",
+                source: "HealthyBite_DB",
                 data: responseData,
                 alternatives: alternatives 
             });
@@ -137,7 +117,7 @@ const getProductByBarcode = async (req, res) => {
             response = await axios.get(externalUrl, {
                 timeout: 8000, // ✅ 8 second timeout - crash nahi hoga agar API slow ho
                 headers: {
-                    'User-Agent': 'SafeBite-App/2.0 (contact@safebite.app)' // Good citizen header
+                    'User-Agent': `HealthyBite/2.0${process.env.OFF_CONTACT ? ` (${process.env.OFF_CONTACT})` : ''}`
                 }
             });
         } catch (apiError) {
@@ -300,7 +280,7 @@ const addProduct = async (req, res) => {
 
     } catch (err) {
         console.error("❌ ADD PRODUCT CRASH:", err);
-        return res.status(500).json({ message: "DB Error", error: err.message });
+        return res.status(500).json({ message: "DB Error" });
     }
 };
 
@@ -309,22 +289,19 @@ const addProduct = async (req, res) => {
 // ---------------------------------------------
 const searchByIngredient = async (req, res) => {
     try {
-        const { query } = req.query;
-        // ✅ FIX: Extract Device ID here too for Library Personalization
-        const deviceId = extractDeviceId(req);
-
-        if (!query) return res.status(400).json({ message: "Ingredient required." });
-
-        // Fetch User
-        let userProfile = null;
-        if (deviceId) {
-            userProfile = await User.findOne({ deviceId });
+        const query = String(req.query.query || '').trim();
+        if (query.length < 2 || query.length > 60) {
+            return res.status(400).json({ message: "Please type 2 to 60 characters." });
         }
+        const userProfile = req.user || null;
 
-        // Get Products (Generic DB Data)
+        // Escape the text so it is matched literally and cannot run as a pattern
+        const literal = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const products = await Product.find({
-            ingredients: { $regex: query, $options: 'i' }
-        }).select('name brand image analysis.totalRiskScore analysis.status analysis.harmfulIngredients ingredients category description barcode'); 
+            ingredients: { $regex: literal, $options: 'i' }
+        })
+            .limit(20)
+            .select('name brand image analysis.totalRiskScore analysis.status analysis.harmfulIngredients analysis.isChildSafe analysis.isEdible ingredients category description barcode');
 
         // ✅ FIX: Re-Calculate Risk for Search Results based on Profile
         // This ensures the library shows RED if the user has Diabetes, even if DB says GREEN

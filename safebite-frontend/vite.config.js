@@ -30,11 +30,11 @@ export default defineConfig({
             }
           },
           {
-            // ✅ CACHE API CALLS (Product data, Library, etc.)
-            urlPattern: ({ url }) => url.pathname.startsWith('/api') || url.href.includes('/api'),
+            // Only public content. Verdicts and profiles are never cached: an old verdict can hide a new allergy.
+            urlPattern: ({ url }) => /^\/api\/content\/(daily-card|weekly-index|ingredients)$/.test(url.pathname),
             handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'safebite-api-cache',
+              cacheName: 'healthybite-content-cache',
               expiration: {
                 maxEntries: 100,
                 maxAgeSeconds: 24 * 60 * 60 // 24 Hours

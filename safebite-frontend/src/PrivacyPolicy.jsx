@@ -71,7 +71,7 @@ const PrivacyPolicy = () => {
 
         {/* Footer Note */}
         <div className="mt-6 pt-4 border-t border-white/5 text-center">
-             <p className="text-[9px] text-gray-700 uppercase tracking-widest font-black">© 2025 SafeBite Inc.</p>
+             <p className="text-[9px] text-gray-700 uppercase tracking-widest font-black">© 2025 HealthyBite</p>
         </div>
 
       </div>

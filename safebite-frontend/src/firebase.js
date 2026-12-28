@@ -1,5 +1,5 @@
-import { initializeApp } from "firebase/app";
-import { getMessaging, getToken, onMessage } from "firebase/messaging";
+import { initializeApp } from 'firebase/app';
+import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -8,24 +8,37 @@ const firebaseConfig = {
   storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
-const app = initializeApp(firebaseConfig);
-const messaging = getMessaging(app);
+let messagingPromise;
+
+// Push is optional: resolves to null when it is not configured or the browser lacks support.
+const loadMessaging = () => {
+  messagingPromise ??= (async () => {
+    const { apiKey, projectId, messagingSenderId, appId } = firebaseConfig;
+    if (!apiKey || !projectId || !messagingSenderId || !appId) return null;
+    if (!(await isSupported())) return null;
+    return getMessaging(initializeApp(firebaseConfig));
+  })().catch((error) => {
+    console.warn('Push notifications unavailable:', error.message);
+    return null;
+  });
+  return messagingPromise;
+};
 
 export const requestPermission = async () => {
-  const permission = await Notification.requestPermission();
-  if (permission === "granted") {
-    return await getToken(messaging, {
-      vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
-    });
-  }
+  const messaging = await loadMessaging();
+  if (!messaging) return null;
+  if ((await Notification.requestPermission()) !== 'granted') return null;
+  return getToken(messaging, { vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY });
 };
 
-export const onMessageListener = () =>
-  new Promise((resolve) => {
-    onMessage(messaging, (payload) => resolve(payload));
+// Returns a function that stops listening.
+export const listenForMessages = (handler) => {
+  let active = true;
+  let unsubscribe = () => {};
+  loadMessaging().then((messaging) => {
+    if (messaging && active) unsubscribe = onMessage(messaging, handler);
   });
-
-export default app;
+  return () => { active = false; unsubscribe(); };
+};

@@ -3,6 +3,9 @@ const mongoose = require('mongoose');
 const userSchema = new mongoose.Schema({
     deviceId: { type: String, required: true, unique: true },
     
+    // SHA-256 of the secret key held by the user's device. Never returned by queries by default.
+    deviceKeyHash: { type: String, select: false },
+
     name: { type: String, default: "User" }, // For Profile
     
     // ✅ NEW: Gamification Fields

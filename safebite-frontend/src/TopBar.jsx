@@ -1,16 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios'; // ✅ API call ke liye
+import api from './utils/api';
 import { UserCircle, Languages, Bell, X, AlertTriangle, CheckCircle } from 'lucide-react';
 
 const TopBar = ({ currentLang, toggleLang }) => {
     const navigate = useNavigate();
-    const API_URL = import.meta.env.VITE_API_URL; // Backend URL
 
     // ✅ State for Notifications
     const [showNotifications, setShowNotifications] = useState(false);
     const [alerts, setAlerts] = useState([]);
-    const [loading, setLoading] = useState(false);
     const [hasUnread, setHasUnread] = useState(false);
 
     // 1. Fetch Alerts on Load
@@ -18,18 +16,18 @@ const TopBar = ({ currentLang, toggleLang }) => {
         const fetchAlerts = async () => {
             try {
                 // Agar aapke paas API endpoint hai to use karein, warna empty array
-                const res = await axios.get(`${API_URL}/api/alerts`);
+                const res = await api.get(`/api/alerts`);
                 if (res.data.data && res.data.data.length > 0) {
                     setAlerts(res.data.data);
                     setHasUnread(true);
                 }
-            } catch (error) {
+            } catch {
                 console.log("Alert fetch failed, showing empty state");
                 setAlerts([]); // Fail hone par empty list
             }
         };
         fetchAlerts();
-    }, [API_URL]);
+    }, []);
 
     // 2. Handle Bell Click
     const toggleNotifications = () => {
@@ -106,9 +104,7 @@ const TopBar = ({ currentLang, toggleLang }) => {
 
                         {/* List */}
                         <div className="max-h-64 overflow-y-auto custom-scrollbar">
-                            {loading ? (
-                                <div className="p-6 text-center text-gray-500 text-xs">Loading updates...</div>
-                            ) : alerts.length > 0 ? (
+                            {alerts.length > 0 ? (
                                 alerts.map((alert, idx) => (
                                     <div key={idx} className="p-4 border-b border-white/5 hover:bg-white/5 transition-colors flex gap-3">
                                         <div className={`mt-1 shrink-0 ${alert.type === 'CRITICAL' ? 'text-red-500' : 'text-[#1DBF73]'}`}>

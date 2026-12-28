@@ -1,6 +1,6 @@
 const Alert = require('../models/Alert');
 const User = require('../models/userModel');
-const admin = require('../config/firebaseAdmin');
+const { getMessaging } = require('../config/firebaseAdmin');
 
 // @desc    Create Alert & Send Push Notification
 // @route   POST /api/admin/alert
@@ -22,6 +22,11 @@ const createAlert = async (req, res) => {
             isNational,
             expiresAt
         });
+
+        const messaging = getMessaging();
+        if (!messaging) {
+            return res.status(201).json({ success: true, data: alert, message: "Alert saved. Push is off, so no notification was sent." });
+        }
 
         // 2. SEND PUSH NOTIFICATION 🔔 (Scalable Batching)
         // ✅ BUG FIX: Optimized query (lean) and batch sending (500 tokens limit)
@@ -48,7 +53,7 @@ const createAlert = async (req, res) => {
                 };
 
                 try {
-                    const response = await admin.messaging().sendEachForMulticast(pushMessage);
+                    const response = await messaging.sendEachForMulticast(pushMessage);
                     totalSuccess += response.successCount;
                     totalFailure += response.failureCount;
                 } catch (sendError) {

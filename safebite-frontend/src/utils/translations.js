@@ -13,7 +13,7 @@ export const translations = {
         saferOptions: "Switch to Safer Options",
         safeChoice: "Safe Choice",
         legalAlt: "*Alternatives are suggestions, not endorsements. Verify ingredients before consumption.",
-        legalFooter: "*SafeBite analysis is based on scientific data but does not replace medical advice. Always consult a doctor.",
+        legalFooter: "*HealthyBite analysis is based on scientific data but does not replace medical advice. Always consult a doctor.",
         iAteThis: "I Ate This",
         addedLog: "Added to Log",
         
@@ -40,7 +40,7 @@ export const translations = {
         saferOptions: "सुरक्षित विकल्प चुनें",
         safeChoice: "सुरक्षित विकल्प",
         legalAlt: "*विकल्प केवल सुझाव हैं। सेवन से पहले सामग्री की जाँच करें।",
-        legalFooter: "*SafeBite विश्लेषण वैज्ञानिक डेटा पर आधारित है लेकिन यह डॉक्टरी सलाह की जगह नहीं लेता।",
+        legalFooter: "*HealthyBite विश्लेषण वैज्ञानिक डेटा पर आधारित है लेकिन यह डॉक्टरी सलाह की जगह नहीं लेता।",
         iAteThis: "मैंने इसे खाया",
         addedLog: "लॉग में जोड़ा गया",
 

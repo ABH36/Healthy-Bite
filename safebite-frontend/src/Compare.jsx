@@ -1,32 +1,50 @@
-import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import React, { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck, ShieldAlert, AlertTriangle, Baby, Skull, Zap, Info, Heart } from 'lucide-react';
-import { getLanguage } from './utils/lang';
-import { translations } from './utils/translations';
+
+const getStatusColor = (status) => {
+    if (status === 'RED') return 'text-red-500';
+    if (status === 'YELLOW') return 'text-yellow-500';
+    if (status === 'GREEN') return 'text-[#1DBF73]';
+    return 'text-gray-400';
+};
+
+const getStatusBg = (status) => {
+    if (status === 'RED') return 'bg-red-500/10 border-red-500/20';
+    if (status === 'YELLOW') return 'bg-yellow-500/10 border-yellow-500/20';
+    if (status === 'GREEN') return 'bg-[#1DBF73]/10 border-[#1DBF73]/20';
+    return 'bg-gray-500/10 border-gray-500/20';
+};
+
+const ComparisonRow = ({ label, val1, val2, isStatus = false }) => (
+    <div className="mb-8 px-4">
+        <p className="text-[10px] text-gray-500 font-bold uppercase tracking-[0.2em] text-center mb-3">{label}</p>
+        <div className="grid grid-cols-2 gap-4">
+            <div className={`p-4 rounded-2xl border flex flex-col items-center text-center ${isStatus ? getStatusBg(val1) : 'bg-white/5 border-white/10'}`}>
+                {isStatus ? (
+                    <span className={`font-black text-lg ${getStatusColor(val1)}`}>{val1}</span>
+                ) : (
+                    <span className="text-white font-bold text-sm">{val1}</span>
+                )}
+            </div>
+            <div className={`p-4 rounded-2xl border flex flex-col items-center text-center ${isStatus ? getStatusBg(val2) : 'bg-white/5 border-white/10'}`}>
+                {isStatus ? (
+                    <span className={`font-black text-lg ${getStatusColor(val2)}`}>{val2}</span>
+                ) : (
+                    <span className="text-white font-bold text-sm">{val2}</span>
+                )}
+            </div>
+        </div>
+    </div>
+);
 
 const Compare = () => {
     const location = useLocation();
     const navigate = useNavigate();
-    const lang = getLanguage();
-    const t = translations[lang];
 
     const product1 = JSON.parse(localStorage.getItem('safebite_compare_item') || 'null');
     const product2 = location.state?.product || null;
 
-    const [userProfile, setUserProfile] = React.useState(null);
-    const API_URL = import.meta.env.VITE_API_URL;
-    const deviceId = localStorage.getItem('safebite_device_id');
-
-    useEffect(() => {
-        const fetchUser = async () => {
-            try {
-                const res = await axios.get(`${API_URL}/api/user/${deviceId}`);
-                if (res.data.success) setUserProfile(res.data.data);
-            } catch (e) { console.error("Profile fetch fail"); }
-        };
-        fetchUser();
-    }, [API_URL, deviceId]);
 
     useEffect(() => {
         if (!product1 || !product2) {
@@ -35,42 +53,6 @@ const Compare = () => {
     }, [product1, product2, navigate]);
 
     if (!product1 || !product2) return null;
-
-    const getStatusColor = (status) => {
-        if (status === 'RED') return 'text-red-500';
-        if (status === 'YELLOW') return 'text-yellow-500';
-        if (status === 'GREEN') return 'text-[#1DBF73]';
-        return 'text-gray-400';
-    };
-
-    const getStatusBg = (status) => {
-        if (status === 'RED') return 'bg-red-500/10 border-red-500/20';
-        if (status === 'YELLOW') return 'bg-yellow-500/10 border-yellow-500/20';
-        if (status === 'GREEN') return 'bg-[#1DBF73]/10 border-[#1DBF73]/20';
-        return 'bg-gray-500/10 border-gray-500/20';
-    };
-
-    const ComparisonRow = ({ label, val1, val2, isStatus = false, isRisk = false }) => (
-        <div className="mb-8 px-4">
-            <p className="text-[10px] text-gray-500 font-bold uppercase tracking-[0.2em] text-center mb-3">{label}</p>
-            <div className="grid grid-cols-2 gap-4">
-                <div className={`p-4 rounded-2xl border flex flex-col items-center text-center ${isStatus ? getStatusBg(val1) : 'bg-white/5 border-white/10'}`}>
-                    {isStatus ? (
-                        <span className={`font-black text-lg ${getStatusColor(val1)}`}>{val1}</span>
-                    ) : (
-                        <span className="text-white font-bold text-sm">{val1}</span>
-                    )}
-                </div>
-                <div className={`p-4 rounded-2xl border flex flex-col items-center text-center ${isStatus ? getStatusBg(val2) : 'bg-white/5 border-white/10'}`}>
-                    {isStatus ? (
-                        <span className={`font-black text-lg ${getStatusColor(val2)}`}>{val2}</span>
-                    ) : (
-                        <span className="text-white font-bold text-sm">{val2}</span>
-                    )}
-                </div>
-            </div>
-        </div>
-    );
 
     return (
         <div className="fixed inset-0 bg-[#0A0A0A] flex flex-col overflow-y-auto safe-top pb-20">

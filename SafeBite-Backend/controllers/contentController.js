@@ -2,9 +2,6 @@ const HealthCard = require('../models/HealthCard');
 const Product = require('../models/productModel');
 const Ingredient = require('../models/Ingredient');
 
-// Security Key (Same as Admin Controller)
-const ADMIN_SECRET = process.env.ADMIN_SECRET;
-
 // @desc    Get Today's Health Card (Auto-Rotating with Language Support)
 // @route   GET /api/content/daily-card?lang=en
 const getDailyCard = async (req, res) => {
@@ -22,7 +19,7 @@ const getDailyCard = async (req, res) => {
             return res.json({
                 success: true,
                 data: {
-                    title: lang === 'hi' ? "सेफबाइट में स्वागत है" : "Welcome to SafeBite",
+                    title: lang === 'hi' ? "हेल्दीबाइट में स्वागत है" : "Welcome to HealthyBite",
                     poisonName: lang === 'hi' ? "छुपी हुई चीनी" : "Hidden Sugar",
                     damage: lang === 'hi' ? "इन्सुलिन स्पाइक्स का कारण" : "Causes Insulin Spikes",
                     tip: lang === 'hi' ? "हमेशा 'Added Sugar' लेबल चेक करें" : "Always check labels for 'Added Sugar'",
@@ -74,11 +71,6 @@ const getWeeklyIndex = async (req, res) => {
 // @desc    Create Card (Secured)
 // @route   POST /api/content/card
 const createCard = async (req, res) => {
-    // ✅ JWT Firewall already verified req.admin
-    if (!req.admin || req.admin.role !== 'admin') {
-        return res.status(403).json({ message: "Unauthorized: Admin Access Required" });
-    }
-
     try {
         const { title, poisonName, damage, tip, type, language } = req.body;
         if (!title || !tip) {

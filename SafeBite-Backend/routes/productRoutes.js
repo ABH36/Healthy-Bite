@@ -1,17 +1,14 @@
 const express = require('express');
-const router = express.Router();
-const { 
-    getProductByBarcode, 
-    addProduct, 
-    searchByIngredient 
-} = require('../controllers/productController');
+const { getProductByBarcode, addProduct, searchByIngredient } = require('../controllers/productController');
+const { protectAdmin } = require('../middlewares/adminFirewall');
+const auditLogger = require('../middlewares/auditLogger');
+const { optionalDevice } = require('../middlewares/deviceAuth');
+const { createSearchLimiter } = require('../middlewares/ipLimiter');
 
-const { protectAdmin } = require('../middlewares/adminFirewall'); 
-
-
-router.get('/barcode/:barcode', getProductByBarcode);
-router.get('/search-ingredient', searchByIngredient);
-
-router.post('/', protectAdmin, addProduct); 
-
-module.exports = router;
+module.exports = () => {
+    const router = express.Router();
+    router.get('/barcode/:barcode', optionalDevice, getProductByBarcode);
+    router.get('/search-ingredient', createSearchLimiter(), optionalDevice, searchByIngredient);
+    router.post('/', protectAdmin, auditLogger, addProduct);
+    return router;
+};

@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import api from './utils/api';
 import { useNavigate } from 'react-router-dom';
 import { 
     ArrowLeft, ShieldAlert, CheckCircle, XCircle, Bell, Trash2, 
     Lightbulb, Database, Server, Package, Plus, Activity, AlertTriangle
 } from 'lucide-react'; 
-import { getDeviceId } from './utils/device'; 
+import { getDeviceId } from './utils/device';
 
 const AdminPanel = () => {
     const navigate = useNavigate();
-    const API_URL = import.meta.env.VITE_API_URL;
     
     // 🔒 SECURITY STATE
     const [token, setToken] = useState(sessionStorage.getItem('sb_admin_jwt') || '');
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [password, setPassword] = useState('');
+    const [loginError, setLoginError] = useState('');
     const [cooldown, setCooldown] = useState(false); 
 
     // DATA STATE
@@ -41,8 +42,7 @@ const AdminPanel = () => {
     // 🛡️ CONFIG
     const getConfig = (t) => ({ 
         headers: { 
-            Authorization: `Bearer ${t || token}`,
-            'x-device-id': getDeviceId() 
+            Authorization: `Bearer ${t || token}`
         } 
     });
 
@@ -50,58 +50,57 @@ const AdminPanel = () => {
     const fetchAdminData = async (t) => {
         try {
             const config = getConfig(t);
-            const statsRes = await axios.get(`${API_URL}/api/admin/stats`, config);
+            const statsRes = await api.get(`/api/admin/stats`, config);
             setStats(statsRes.data.stats);
 
-            const reportsRes = await axios.get(`${API_URL}/api/admin/reports`, config);
+            const reportsRes = await api.get(`/api/admin/reports`, config);
             setReports(reportsRes.data.data || []);
 
-            const alertsRes = await axios.get(`${API_URL}/api/admin/alerts-history`, config);
+            const alertsRes = await api.get(`/api/admin/alerts-history`, config);
             setAlerts(alertsRes.data?.data || []);
             
             setLoading(false);
         } catch (error) {
             console.error("Access Denied", error);
-            alert("❌ Unauthorized! Check VITE_ADMIN_SECRET or Device ID.");
-            navigate('/'); 
+            if (error.response?.status === 401) {
+                sessionStorage.removeItem('sb_admin_jwt');
+                setToken('');
+                setLoginError('Please log in again.');
+            } else {
+                alert('Could not load admin data. Please try again.');
+            }
+            setLoading(false);
         }
     };
 
-    // 🛡️ AUTO-LOGIN via JWT
+    // Reuse the session of this browser tab, if there is one
     useEffect(() => {
-        const initAuth = async () => {
-            const secret = import.meta.env.VITE_ADMIN_SECRET;
-            if (!secret) {
-                alert("⚠️ Missing VITE_ADMIN_SECRET in frontend env!");
-                navigate('/');
-                return;
-            }
-            
-            try {
-                // Fetch Short-lived JWT Token
-                const res = await axios.post(`${API_URL}/api/admin/login`, { 
-                    secret, 
-                    deviceId: getDeviceId() 
-                });
-                
-                const jwtToken = res.data.token;
-                setToken(jwtToken);
-                sessionStorage.setItem('sb_admin_jwt', jwtToken);
-                
-                fetchAdminData(jwtToken);
-            } catch (err) {
-                alert("❌ Admin Authentication Failed! Check Secret.");
-                navigate('/');
-            }
-        };
+        if (!token) return;
+        setLoading(true);
+        fetchAdminData(token);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- only on open
+    }, []);
 
-        initAuth();
-    }, [API_URL, navigate]);
+    const handleLogin = async (e) => {
+        e.preventDefault();
+        setLoading(true);
+        setLoginError('');
+        try {
+            const res = await api.post('/api/admin/login', { password, deviceId: getDeviceId() });
+            sessionStorage.setItem('sb_admin_jwt', res.data.token);
+            setToken(res.data.token);
+            setPassword('');
+            await fetchAdminData(res.data.token);
+        } catch (err) {
+            setLoginError(err.response?.data?.message || 'Could not reach the server.');
+            setLoading(false);
+        }
+    };
 
     // 💾 BACKUP LOGIC
     const fetchBackups = async () => {
         try {
-            const res = await axios.get(`${API_URL}/api/backup/list`, getConfig());
+            const res = await api.get(`/api/backup/list`, getConfig());
             setBackups(res.data.data);
         } catch (e) { console.error("Backup fetch error", e); }
     };
@@ -110,10 +109,10 @@ const AdminPanel = () => {
         if (cooldown) return;
         setCooldown(true);
         try {
-            const res = await axios.get(`${API_URL}/api/backup/now`, getConfig());
+            const res = await api.get(`/api/backup/now`, getConfig());
             alert(`✅ ${res.data.message}\nFile: ${res.data.file}`);
             fetchBackups();
-        } catch (e) { alert("Backup Failed"); }
+        } catch { alert("Backup Failed"); }
         setTimeout(() => setCooldown(false), 2000);
     };
 
@@ -131,7 +130,7 @@ const AdminPanel = () => {
         if (cooldown) return;
         setCooldown(true);
         try {
-            await axios.post(`${API_URL}/api/products`, newProduct, getConfig());
+            await api.post(`/api/products`, newProduct, getConfig());
             alert(`✅ Product Added: ${newProduct.name}`);
             setNewProduct({
                 barcode: '', name: '', brand: '', riskLevel: 'SAFE', 
@@ -148,9 +147,9 @@ const AdminPanel = () => {
         if (cooldown) return;
         setCooldown(true);
         try {
-            await axios.put(`${API_URL}/api/admin/report/${id}`, { status }, getConfig());
+            await api.put(`/api/admin/report/${id}`, { status }, getConfig());
             fetchAdminData(token);
-        } catch (error) { alert("Action failed"); }
+        } catch { alert("Action failed"); }
         setTimeout(() => setCooldown(false), 1200);
     };
 
@@ -159,11 +158,11 @@ const AdminPanel = () => {
         if (cooldown) return;
         setCooldown(true);
         try {
-            await axios.post(`${API_URL}/api/admin/alert`, { ...newAlert, expiryHours: Number(newAlert.expiryHours) }, getConfig());
+            await api.post(`/api/admin/alert`, { ...newAlert, expiryHours: Number(newAlert.expiryHours) }, getConfig());
             alert("🚨 Alert Published!");
             setNewAlert({ title: '', message: '', level: 'info', expiryHours: 24, isNational: true, city: '' });
             fetchAdminData(token);
-        } catch (error) { alert("Failed to publish alert"); }
+        } catch { alert("Failed to publish alert"); }
         setTimeout(() => setCooldown(false), 2000);
     };
 
@@ -172,9 +171,9 @@ const AdminPanel = () => {
         if (cooldown) return;
         setCooldown(true);
         try {
-            await axios.delete(`${API_URL}/api/admin/alert/${id}`, getConfig());
+            await api.delete(`/api/admin/alert/${id}`, getConfig());
             fetchAdminData(token);
-        } catch (error) { alert("Failed delete"); }
+        } catch { alert("Failed delete"); }
         setTimeout(() => setCooldown(false), 1000);
     };
 
@@ -183,10 +182,10 @@ const AdminPanel = () => {
         if (cooldown) return;
         setCooldown(true);
         try {
-            await axios.post(`${API_URL}/api/content/card`, card, getConfig());
+            await api.post(`/api/content/card`, card, getConfig());
             alert("🧠 Education Card Live!");
             setCard({ title: '', poisonName: '', damage: '', tip: '', type: 'did_you_know', language: 'en' });
-        } catch (e) { alert("Failed to publish card"); }
+        } catch { alert("Failed to publish card"); }
         setTimeout(() => setCooldown(false), 1500);
     };
 
@@ -194,6 +193,23 @@ const AdminPanel = () => {
         <div className="min-h-screen bg-[#0A0A0A] flex flex-col items-center justify-center text-white space-y-4">
             <ShieldAlert size={48} className="text-red-500 animate-pulse" />
             <p className="text-xs font-mono tracking-widest text-red-500 uppercase">Verifying Secured Connection...</p>
+        </div>
+    );
+
+    if (!token) return (
+        <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center p-6">
+            <form onSubmit={handleLogin} className="w-full max-w-sm bg-[#121212] border border-white/10 rounded-2xl p-6 space-y-4">
+                <h1 className="text-xl font-black text-white">Admin login</h1>
+                <label className="block text-sm text-gray-400">
+                    Password
+                    <input type="password" autoComplete="current-password" required autoFocus
+                        value={password} onChange={e => setPassword(e.target.value)}
+                        className="mt-2 w-full bg-black border border-white/10 p-3.5 rounded-xl text-white outline-none focus:border-[#1DBF73]" />
+                </label>
+                {loginError && <p role="alert" className="text-sm text-red-400">{loginError}</p>}
+                <button type="submit" className="w-full bg-[#1DBF73] text-black font-bold py-3.5 rounded-xl">Log in</button>
+                <button type="button" onClick={() => navigate('/')} className="w-full text-sm text-gray-400">Back to app</button>
+            </form>
         </div>
     );
 
@@ -311,7 +327,7 @@ const AdminPanel = () => {
                             </div>
                             <h3 className="text-2xl font-bold text-white mb-2">Live Database Manager</h3>
                             <p className="text-gray-500 max-w-md">
-                                Add products here to instantly populate the global SafeBite database. Changes reflect in real-time for all users.
+                                Add products here to instantly populate the global HealthyBite database. Changes reflect in real-time for all users.
                             </p>
                         </div>
                     </div>
@@ -454,7 +470,7 @@ const AdminPanel = () => {
                     <div className="max-w-2xl mx-auto space-y-8 animate-fade-in">
                         <div className="bg-[#121212] p-8 rounded-[2rem] border border-orange-500/20 text-center shadow-2xl">
                             <h2 className="text-2xl font-black text-white mb-2">Disaster Recovery</h2>
-                            <p className="text-gray-500 mb-8">Create a full snapshot of the SafeBite Database.</p>
+                            <p className="text-gray-500 mb-8">Create a full snapshot of the HealthyBite Database.</p>
                             
                             <button onClick={handleBackup} disabled={cooldown} className="bg-orange-600 hover:bg-orange-700 text-white font-bold py-5 px-10 rounded-full shadow-[0_0_30px_rgba(234,88,12,0.4)] transition-all active:scale-95 flex items-center gap-3 mx-auto disabled:opacity-50 border border-orange-400/20">
                                 <Database size={24} /> {cooldown ? 'Backing up...' : 'BACKUP DATABASE NOW'}

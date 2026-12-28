@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from 'react'; 
-import axios from 'axios';
+import api from './utils/api';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Search, Skull, AlertTriangle, CheckCircle, Database, WifiOff, Info, Zap } from 'lucide-react';
-import { getDeviceId } from './utils/device';
 
 const PoisonLibrary = () => {
   const navigate = useNavigate();
-  const API_URL = import.meta.env.VITE_API_URL;
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
@@ -16,7 +14,6 @@ const PoisonLibrary = () => {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [lastSynced, setLastSynced] = useState(localStorage.getItem('safebite_library_synced') || null);
   const [userProfile, setUserProfile] = useState(null);
-  const deviceId = getDeviceId();
 
   // --- 📦 OFFLINE CACHE LOGIC ---
   useEffect(() => {
@@ -24,22 +21,22 @@ const PoisonLibrary = () => {
 
     const syncLibrary = async () => {
         try {
-            const res = await axios.get(`${API_URL}/api/content/ingredients`);
+            const res = await api.get(`/api/content/ingredients`);
             localStorage.setItem('safebite_poison_db', JSON.stringify(res.data.data));
             const now = new Date().toLocaleString();
             localStorage.setItem('safebite_library_synced', now);
             setLastSynced(now);
             console.log("🟢 Poison Library Synced Offline");
-        } catch (e) {
+        } catch {
             console.warn("⚠️ Could not sync library, using cached data.");
         }
     };
 
     const fetchUser = async () => {
         try {
-            const res = await axios.get(`${API_URL}/api/user/${deviceId}`);
+            const res = await api.get(`/api/user/me`);
             if (res.data.success) setUserProfile(res.data.data);
-        } catch (e) { console.error("Profile fetch fail"); }
+        } catch { console.error("Profile fetch fail"); }
     };
 
     syncLibrary();
@@ -52,7 +49,7 @@ const PoisonLibrary = () => {
         window.removeEventListener('online', handleStatus);
         window.removeEventListener('offline', handleStatus);
     };
-  }, [API_URL]);
+  }, []);
 
   const handleSearch = async (e) => {
     if (e) e.preventDefault();
@@ -72,7 +69,7 @@ const PoisonLibrary = () => {
     // 2. REMOTE SEARCH (If Online)
     if (navigator.onLine) {
         try {
-            const res = await axios.get(`${API_URL}/api/products/search-ingredient?query=${query}`);
+            const res = await api.get(`/api/products/search-ingredient?query=${encodeURIComponent(query.trim())}`);
             setResults(res.data.data);
         } catch {
             setResults([]);

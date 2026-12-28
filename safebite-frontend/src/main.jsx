@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import ErrorBoundary from './ErrorBoundary';
 import './index.css';
 
 // 📱 FIX: Removed the 'touchmove' listener that was killing scroll on Android
@@ -22,10 +23,15 @@ window.addEventListener('touchend', e => {
     }
 }, { passive: true });
 
+// Older versions cached private profiles and verdicts here. Remove them from users' phones.
+window.caches?.delete('safebite-api-cache').catch(() => {});
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </ErrorBoundary>
   </React.StrictMode>,
 );

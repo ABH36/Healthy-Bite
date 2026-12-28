@@ -1,77 +1,91 @@
-const User = require('../models/userModel');
 const Product = require('../models/productModel');
 const { calculateRisk } = require('../utils/riskEngine');
-const { extractDeviceId } = require('../utils/deviceHelper');
 
 
-// 1. GET USER PROFILE (Includes Streak Data)
-const getUserProfile = async (req, res) => {
-    try {
-        const deviceId = extractDeviceId(req);
-        if (!deviceId) return res.status(400).json({ message: "Device ID required" });
-        let user = await User.findOne({ deviceId });
+const CONDITIONS = ['Diabetes', 'Hypertension', 'Heart Disease', 'Kidney Issue', 'High Cholesterol'];
+const ALLERGENS = ['Peanuts', 'Dairy', 'Gluten', 'Soy', 'Shellfish'];
+const DIETS = ['No Preference', 'Vegetarian', 'Jain', 'Vegan'];
+const GENDERS = ['Male', 'Female', 'Other'];
 
-        if (!user) {
-            user = await User.create({ deviceId });
-        }
+// Only these fields ever leave the server
+const toPublicProfile = (user) => ({
+    name: user.name,
+    currentStreak: user.currentStreak,
+    bestStreak: user.bestStreak,
+    healthProfile: user.healthProfile,
+    dailyLog: user.dailyLog
+});
 
-        // Logic Check: If user opens app but missed yesterday's scan, UI should know (Optional, but handled in logProduct)
-        
-        res.json({ success: true, data: user });
-    } catch (err) {
-        res.status(500).json({ message: "Server Error" });
-    }
+// 1. GET USER PROFILE (req.user is set by requireDevice)
+const getUserProfile = (req, res) => {
+    res.json({ success: true, data: toPublicProfile(req.user) });
 };
 
 // 2. UPDATE PROFILE
 const updateProfile = async (req, res) => {
-    try {
-        const deviceId = extractDeviceId(req);
-        if (!deviceId) return res.status(400).json({ message: "Device ID required" });
-        const { name, age, gender, conditions, allergens, dietType } = req.body;
-        
-        const user = await User.findOneAndUpdate(
-            { deviceId },
-            { 
-                name,
-                healthProfile: { age, gender, conditions, allergens, dietType }
-            },
-            { new: true, upsert: true }
-        );
+    const { name, age, gender, conditions = [], allergens = [], dietType = 'No Preference' } = req.body || {};
 
-        res.json({ success: true, data: user });
+    const hasAge = age !== undefined && age !== null && age !== 0;
+    const isListOf = (list, allowed) => Array.isArray(list) && list.every(item => allowed.includes(item));
+    const valid = (name === undefined || (typeof name === 'string' && name.length <= 60))
+        && (!hasAge || (Number.isInteger(age) && age > 0 && age <= 120))
+        && (gender === undefined || GENDERS.includes(gender))
+        && DIETS.includes(dietType)
+        && isListOf(conditions, CONDITIONS)
+        && isListOf(allergens, ALLERGENS);
+    // Reject instead of silently dropping: a lost allergy would be dangerous
+    if (!valid) return res.status(400).json({ message: "Please check the profile details." });
+
+    try {
+        if (name !== undefined) req.user.name = name.trim() || 'User';
+        req.user.healthProfile = {
+            age: hasAge ? age : undefined,
+            gender,
+            dietType,
+            conditions: [...new Set(conditions)],
+            allergens: [...new Set(allergens)]
+        };
+        await req.user.save();
+        res.json({ success: true, data: toPublicProfile(req.user) });
     } catch (err) {
+        console.error('Profile update failed:', err.message);
         res.status(500).json({ message: "Update Failed" });
     }
 };
 
 // 3. SYNC FCM TOKEN
 const syncFcmToken = async (req, res) => {
+    const { token } = req.body || {};
+    if (typeof token !== 'string' || !token || token.length > 4096) {
+        return res.status(400).json({ message: "Invalid token" });
+    }
     try {
-        const deviceId = extractDeviceId(req);
-        if (!deviceId) return res.status(400).json({ message: "Device ID required" });
-        const { token } = req.body;
-        await User.findOneAndUpdate({ deviceId }, { fcmToken: token }, { upsert: true });
+        req.user.fcmToken = token;
+        await req.user.save();
         res.json({ success: true });
     } catch (err) {
+        console.error('Token sync failed:', err.message);
         res.status(500).json({ message: "Token Sync Failed" });
     }
 };
 
+const localDay = (date, timeZone) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(date);
+
+const readTimeZone = (req) => {
+    const zone = req.headers['x-timezone'] || 'Asia/Kolkata';
+    try { localDay(new Date(), zone); return zone; } catch { return 'Asia/Kolkata'; }
+};
+
 // 4. LOG PRODUCT (STREAK LOGIC HERE 🔥)
 const logProduct = async (req, res) => {
-    const deviceId = extractDeviceId(req);
-    if (!deviceId) return res.status(400).json({ message: "Device ID required" });
-    const { barcode } = req.body;
-    
-    // ✅ TIMEZONE HANDLING: Local Date instead of UTC Midnight
-    const userTimezone = req.headers['x-timezone'] || 'Asia/Kolkata';
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: userTimezone }).format(new Date()); 
+    const { user } = req;
+    const { barcode } = req.body || {};
+    if (typeof barcode !== 'string') return res.status(400).json({ message: "Barcode required" });
+
+    const userTimezone = readTimeZone(req);
+    const today = localDay(new Date(), userTimezone);
 
     try {
-        let user = await User.findOne({ deviceId });
-        if (!user) user = await User.create({ deviceId });
-
         // Fetch Product Details
         const product = await Product.findOne({ barcode });
         if (!product) return res.status(404).json({ message: "Product not found" });
@@ -88,14 +102,12 @@ const logProduct = async (req, res) => {
         
         // Convert the saved UTC Date object into the user's local timezone format (YYYY-MM-DD)
         if (lastDateObj) {
-            lastDateLocal = new Intl.DateTimeFormat('en-CA', { timeZone: userTimezone }).format(lastDateObj);
+            lastDateLocal = localDay(lastDateObj, userTimezone);
         }
 
         let isStreakBroken = false;
-        let isNewDay = false;
 
         if (lastDateLocal !== today) {
-            isNewDay = true;
             if (lastDateLocal) {
                 // ✅ BUG FIX: Midnight edge cases and DST safe calculation
                 const prev = new Date(lastDateLocal);

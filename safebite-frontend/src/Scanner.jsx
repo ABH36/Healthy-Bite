@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
-import axios from 'axios';
+import api from './utils/api';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Zap, AlertTriangle, ScanLine, Camera, WifiOff, RefreshCw } from 'lucide-react'; 
-import { getDeviceId } from './utils/device';
 
 const Scanner = () => {
     const navigate = useNavigate();
@@ -15,8 +14,6 @@ const Scanner = () => {
     // ✅ Added Key to force re-render/restart scanner
     const [scannerKey, setScannerKey] = useState(0);
 
-    const API_URL = import.meta.env.VITE_API_URL;
-    const deviceId = getDeviceId();
 
     useEffect(() => {
         // 🔧 Scanner Configuration
@@ -34,11 +31,11 @@ const Scanner = () => {
 
         scanner.render(onScanSuccess, onScanFailure);
 
-        function onScanFailure(error) {
+        function onScanFailure() {
             // Silent failure
         }
 
-        async function onScanSuccess(decodedText, decodedResult) {
+        async function onScanSuccess(decodedText) {
             scanner.clear(); 
             setIsCameraActive(false);
             setLoading(true);
@@ -47,7 +44,7 @@ const Scanner = () => {
             if (navigator.vibrate) navigator.vibrate([50, 50, 50]);
 
             try {
-                const response = await axios.get(`${API_URL}/api/products/barcode/${decodedText}?deviceId=${deviceId}`, {
+                const response = await api.get(`/api/products/barcode/${decodedText}`, {
                     timeout: 10000 // 10s timeout
                 });
                 handleSuccess(decodedText, response.data);
@@ -72,7 +69,7 @@ const Scanner = () => {
         return () => {
             scanner.clear().catch(error => console.error("Scanner clear error", error));
         };
-    }, [navigate, API_URL, deviceId, scannerKey]);
+    }, [navigate, scannerKey]);
 
     const handleSuccess = (code, responseData) => {
         const productData = responseData.data;
@@ -108,7 +105,7 @@ const Scanner = () => {
         if (navigator.vibrate) navigator.vibrate(20);
 
         try {
-            const response = await axios.get(`${API_URL}/api/products/barcode/${manualCode}?deviceId=${deviceId}`, {
+            const response = await api.get(`/api/products/barcode/${manualCode}`, {
                 timeout: 10000
             });
             handleSuccess(manualCode, response.data);

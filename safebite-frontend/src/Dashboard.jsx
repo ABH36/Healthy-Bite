@@ -1,15 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from './utils/api';
 import { ArrowLeft, Activity, TrendingUp, AlertCircle, ShieldCheck, Calendar, PieChart } from 'lucide-react';
-import { getDeviceId } from './utils/device';
-import { getLanguage } from './utils/lang';
 
 const Dashboard = () => {
     const navigate = useNavigate();
-    const deviceId = getDeviceId();
-    const API_URL = import.meta.env.VITE_API_URL;
-    const lang = getLanguage();
 
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState(null);
@@ -17,7 +12,7 @@ const Dashboard = () => {
     useEffect(() => {
         const fetchStats = async () => {
             try {
-                const response = await axios.get(`${API_URL}/api/user/${deviceId}`);
+                const response = await api.get(`/api/user/me`);
                 const user = response.data.data;
                 processStats(user.dailyLog);
             } catch (err) {
@@ -27,7 +22,7 @@ const Dashboard = () => {
             }
         };
         fetchStats();
-    }, [API_URL, deviceId]);
+    }, []);
 
     const processStats = (logs) => {
         // Get last 7 days
@@ -177,7 +172,7 @@ const Dashboard = () => {
                         </div>
                         <div>
                             <h4 className="text-white font-bold text-xs uppercase tracking-tight">
-                                {stats.dangerPercent > 50 ? "Health Warning" : "SafeBite Insight"}
+                                {stats.dangerPercent > 50 ? "Health Warning" : "HealthyBite Insight"}
                             </h4>
                             <p className="text-gray-400 text-[10px] mt-0.5 leading-tight italic">
                                 "{getPersonalInsight()}"

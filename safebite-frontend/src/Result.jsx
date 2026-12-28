@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from './utils/api';
 import { ShieldCheck, ShieldAlert, AlertTriangle, ArrowLeft, Baby, ChevronDown, ChevronUp, Info, Leaf, ArrowRight, Flag, X, CheckCircle, Plus, Check, Share2, Search, Skull, Zap, List } from 'lucide-react';
 import { getRiskIcon } from './utils/iconMap';
-import { getDeviceId } from './utils/device';
 import { getLanguage } from './utils/lang';
 import { translations, translateRisk } from './utils/translations';
 import { getDetoxAdvice } from './utils/detoxHelper';
@@ -11,8 +10,6 @@ import { getDetoxAdvice } from './utils/detoxHelper';
 const Result = () => {
     const location = useLocation();
     const navigate = useNavigate();
-    const API_URL = import.meta.env.VITE_API_URL;
-    const deviceId = getDeviceId();
 
     // 🇮🇳 LANGUAGE SETUP
     const lang = getLanguage(); 
@@ -71,7 +68,7 @@ const Result = () => {
 
     const fetchReviews = async () => {
         try {
-            const res = await axios.get(`${API_URL}/api/reviews/${product.barcode}`);
+            const res = await api.get(`/api/reviews/${product.barcode}`);
             setReviews(res.data.data);
             setReviewSummary(res.data.summary);
         } catch (e) { console.error("Review Fetch Error", e); }
@@ -82,15 +79,14 @@ const Result = () => {
         if (!newReview.comment.trim()) return;
         setIsPostingReview(true);
         try {
-            await axios.post(`${API_URL}/api/reviews`, {
+            await api.post(`/api/reviews`, {
                 barcode: product.barcode,
-                deviceId,
                 ...newReview
             });
             setNewReview({ healthRating: 5, tasteRating: 5, comment: '' });
             setShowReviewForm(false);
             fetchReviews();
-        } catch (e) { alert("Failed to post review"); }
+        } catch { alert("Failed to post review"); }
         finally { setIsPostingReview(false); }
     };
 
@@ -112,12 +108,12 @@ const Result = () => {
             }
             setIsReportingMissing(true);
             try {
-                await axios.post(`${API_URL}/api/report`, { 
-                    deviceId, barcode, issueType: 'Other', description: 'MISSING PRODUCT' 
+                await api.post(`/api/report`, { 
+                    barcode, issueType: 'Other', description: 'MISSING PRODUCT' 
                 });
                 localStorage.setItem('last_missing_report', Date.now());
                 alert(lang === 'hi' ? "रिक्वेस्ट भेज दी गई है।" : "Request sent to Admin.");
-            } catch (error) { alert("Failed to send request."); }
+            } catch { alert("Failed to send request."); }
             finally { setIsReportingMissing(false); }
         };
 
@@ -145,9 +141,9 @@ const Result = () => {
     const StatusIcon = theme.icon;
 
     // Handlers
-    const handleLog = async () => { try { await axios.post(`${API_URL}/api/user/log`, { deviceId, barcode: product.barcode }); setLogAdded(true); if(navigator.vibrate) navigator.vibrate(20); } catch (e) { } };
-    const handleShare = async () => { if (navigator.share) await navigator.share({ title: 'SafeBite', text: `Check ${name} on SafeBite!`, url: 'https://safebite.app' }); };
-    const submitReport = async () => { setIsSubmitting(true); try { await axios.post(`${API_URL}/api/report`, { deviceId, barcode: product.barcode, productName: name, issueType: reportIssue, description: reportDesc }); setReportSuccess(true); setTimeout(() => { setShowReportModal(false); setReportSuccess(false); }, 2000); } catch (e) { alert("Failed"); } setIsSubmitting(false); };
+    const handleLog = async () => { try { await api.post(`/api/user/log`, { barcode: product.barcode }); setLogAdded(true); if(navigator.vibrate) navigator.vibrate(20); } catch { alert('Could not save. Please try again.'); } };
+    const handleShare = async () => { if (navigator.share) await navigator.share({ title: 'HealthyBite', text: `Check ${name} on HealthyBite!`, url: window.location.origin }); };
+    const submitReport = async () => { setIsSubmitting(true); try { await api.post(`/api/report`, { barcode: product.barcode, productName: name, issueType: reportIssue, description: reportDesc }); setReportSuccess(true); setTimeout(() => { setShowReportModal(false); setReportSuccess(false); }, 2000); } catch { alert("Failed"); } setIsSubmitting(false); };
     const handleBack = () => { if (location.state?.fromLibrary) navigate('/library'); else navigate(-1); };
     
     const handleCompare = () => {

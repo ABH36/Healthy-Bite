@@ -2,20 +2,6 @@ const Alert = require('../models/Alert');
 const Product = require('../models/productModel');
 const Report = require('../models/Report');
 
-// 🔒 SECURITY LAYER
-const ADMIN_SECRET = process.env.ADMIN_SECRET || "safebite_admin_secure_key_2025";
-
-const verifyAdmin = (req, res) => {
-    console.log("🛡️ Controller Check: req.admin =", req.admin);
-    // ✅ JWT Firewall already verified the token and injected req.admin
-    if (!req.admin || req.admin.role !== 'admin') {
-        console.log("❌ verifyAdmin Failed: No admin role found");
-        return false;
-    }
-    console.log("🔓 verifyAdmin Passed");
-    return true;
-};
-
 // ---------------------------------------------------------
 // 📊 DASHBOARD & REPORTS
 // ---------------------------------------------------------
@@ -23,8 +9,6 @@ const verifyAdmin = (req, res) => {
 // @desc    Get Dashboard Stats
 // @route   GET /api/admin/stats
 const getDashboardStats = async (req, res) => {
-    if (!verifyAdmin(req)) return res.status(403).json({ message: "Unauthorized Access" });
-
     try {
         const totalScanned = await Product.countDocuments();
         const dangerousCount = await Product.countDocuments({ 'analysis.status': 'RED' });
@@ -55,8 +39,6 @@ const getDashboardStats = async (req, res) => {
 // @desc    Get Pending Reports
 // @route   GET /api/admin/reports
 const getPendingReports = async (req, res) => {
-    if (!verifyAdmin(req)) return res.status(403).json({ message: "Unauthorized Access" });
-
     try {
         const reports = await Report.find({ status: 'Pending' }).sort({ createdAt: -1 });
         res.json({ success: true, count: reports.length, data: reports });
@@ -66,8 +48,6 @@ const getPendingReports = async (req, res) => {
 // @desc    Resolve Report
 // @route   PUT /api/admin/report/:id
 const resolveReport = async (req, res) => {
-    if (!verifyAdmin(req)) return res.status(403).json({ message: "Unauthorized Access" });
-
     try {
         const { status, adminNote } = req.body;
 

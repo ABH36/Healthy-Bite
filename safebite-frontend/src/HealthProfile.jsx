@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from './utils/api';
 import { ArrowLeft, User, Activity, AlertCircle, Save, Check } from 'lucide-react';
-import { getDeviceId } from './utils/device'; 
+import { clearSavedVerdicts } from './utils/device'; 
 
 const HealthProfile = () => {
     const navigate = useNavigate();
-    const API_URL = import.meta.env.VITE_API_URL;
-    const deviceId = getDeviceId();
 
     const [formData, setFormData] = useState({
         name: '',
@@ -30,7 +28,7 @@ const HealthProfile = () => {
     useEffect(() => {
         const fetchProfile = async () => {
             try {
-                const res = await axios.get(`${API_URL}/api/user/${deviceId}`);
+                const res = await api.get(`/api/user/me`);
                 const data = res.data.data;
                 setFormData({
                     name: data.name || '',
@@ -47,7 +45,7 @@ const HealthProfile = () => {
             }
         };
         fetchProfile();
-    }, [deviceId, API_URL]);
+    }, []);
 
     // Handle Checkbox Changes
     const toggleSelection = (listType, item) => {
@@ -79,14 +77,14 @@ const HealthProfile = () => {
         e.preventDefault();
         setSaving(true);
         try {
-            await axios.put(`${API_URL}/api/user/update`, {
-                deviceId,
+            await api.put(`/api/user/update`, {
                 ...formData,
                 age: Number(formData.age) 
             });
+            clearSavedVerdicts();
             alert("Health Profile Saved!");
             navigate('/');
-        } catch (error) {
+        } catch {
             alert("Failed to save profile");
         } finally {
             setSaving(false);
