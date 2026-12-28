@@ -15,10 +15,10 @@ import SplashScreen from './SplashScreen';
 // ✅ Lazy Load Heavy Pages (Code Splitting)
 const Scanner = lazy(() => import('./Scanner'));
 const Result = lazy(() => import('./Result'));
-const HealthProfile = lazy(() => import('./HealthProfile'));
+const Family = lazy(() => import('./Family'));
 const IngredientGuide = lazy(() => import('./IngredientGuide'));
 const AdminPanel = lazy(() => import('./AdminPanel'));
-const PrivacyPolicy = lazy(() => import('./PrivacyPolicy')); 
+const Legal = lazy(() => import('./Legal'));
 const About = lazy(() => import('./About')); 
 const Compare = lazy(() => import('./Compare')); 
 const Dashboard = lazy(() => import('./Dashboard')); 
@@ -180,9 +180,15 @@ const Home = () => {
       fetchData();
   }, []);
 
-  const openHistory = (item) => {
+  // The family may have changed since the scan, so the answer is asked again
+  const openHistory = async (item) => {
       haptic();
-      navigate('/result', { state: { product: item.fullData, barcode: item.barcode } });
+      try {
+          const { data } = await api.get(`/api/products/barcode/${item.barcode}`, { timeout: 10000 });
+          navigate('/result', { state: { product: data.data, alternatives: data.alternatives, barcode: item.barcode } });
+      } catch {
+          navigate('/result', { state: { product: item.fullData, barcode: item.barcode, saved: true } });
+      }
   };
 
   const clearHistory = () => {
@@ -394,6 +400,8 @@ const Home = () => {
                 <Shield size={12} className="group-hover:text-[#1DBF73] transition-colors" /> Privacy
               </button>
               <div className="w-1 h-1 bg-gray-700 rounded-full"></div>
+              <button onClick={() => navTo('/terms')} className="text-xs font-bold text-gray-400">{lang === 'hi' ? 'शर्तें' : 'Terms'}</button>
+              <div className="w-1 h-1 bg-gray-700 rounded-full"></div>
               <button onClick={() => navTo('/about')} className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 hover:text-[#1DBF73] transition-colors uppercase tracking-widest group">
                 <Info size={12} className="group-hover:text-[#1DBF73] transition-colors" /> {lang === 'hi' ? 'हम कैसे जांचते हैं' : 'How we check'}
               </button>
@@ -425,10 +433,11 @@ function App() {
                   <Route path="/" element={<Home />} />
                   <Route path="/scan" element={<Scanner />} />
                   <Route path="/result" element={<Result />} />
-                  <Route path="/profile" element={<HealthProfile />} />
+                  <Route path="/profile" element={<Family />} />
                   <Route path="/library" element={<IngredientGuide />} />
                   <Route path="/admin" element={<AdminPanel />} />
-                  <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+                  <Route path="/privacy-policy" element={<Legal page="privacy" />} />
+                  <Route path="/terms" element={<Legal page="terms" />} />
                   <Route path="/about" element={<About />} /> 
                   <Route path="/compare" element={<Compare />} /> 
                   <Route path="/dashboard" element={<Dashboard />} /> 

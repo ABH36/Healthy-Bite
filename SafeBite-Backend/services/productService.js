@@ -60,8 +60,13 @@ const findProduct = async (barcode) => {
     return save(barcode, { ...facts, name, brand, image, ingredientsText }, 'manual');
 };
 
-const present = (product, profile) => {
+const WORST_FIRST = ['AVOID', 'UNKNOWN', 'LIMIT', 'OK'];
+
+// `people` is everyone the answer is for (see people.js). Nobody means a general answer.
+const present = (product, people = []) => {
     const facts = toEvaluable(product);
+    const answers = people.map(({ id, name, profile }) => ({ id, name, analysis: evaluate(facts, profile) }));
+    const analysis = answers[0]?.analysis || evaluate(facts);
     return {
         barcode: facts.barcode,
         name: facts.name,
@@ -69,12 +74,14 @@ const present = (product, profile) => {
         image: facts.image,
         ingredients: parseIngredients(facts.ingredientsText).items,
         source: facts.source,
-        analysis: evaluate(facts, profile)
+        analysis,
+        status: WORST_FIRST.find(s => answers.some(a => a.analysis.status === s)) || analysis.status,
+        ...(answers.length > 1 && { people: answers })
     };
 };
 
-// Better options must be OK for this user, not just in general
-const findAlternatives = async (product, profile) => {
+// Better options must be OK for the whole family, not just in general
+const findAlternatives = async (product, people) => {
     const narrowFirst = [...(product.categoryTags || [])].reverse().slice(0, 3);
     for (const tag of narrowFirst) {
         const candidates = await Product.find({
@@ -83,7 +90,7 @@ const findAlternatives = async (product, profile) => {
             'analysis.engineVersion': ENGINE_VERSION,
             barcode: { $ne: product.barcode }
         }).limit(30).lean();
-        const good = candidates.map(c => present(c, profile)).filter(c => c.analysis.status === 'OK').slice(0, 3);
+        const good = candidates.map(c => present(c, people)).filter(c => c.status === 'OK').slice(0, 3);
         if (good.length > 0) return good;
     }
     return [];

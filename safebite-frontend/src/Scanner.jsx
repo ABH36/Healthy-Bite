@@ -79,7 +79,7 @@ const Scanner = () => {
             barcode: code,
             name: productData.name,
             brand: productData.brand,
-            status: productData.analysis.status,
+            status: productData.status,
             image: productData.image,
             fullData: productData 
         };

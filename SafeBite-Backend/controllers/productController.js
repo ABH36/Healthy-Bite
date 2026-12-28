@@ -1,5 +1,6 @@
 const Product = require('../models/productModel');
 const { findProduct, findAlternatives, present, save, LookupUnavailable } = require('../services/productService');
+const { peopleOf } = require('../services/people');
 
 const BARCODE = /^[0-9]{8,14}$/;
 
@@ -12,9 +13,9 @@ const getProductByBarcode = async (req, res) => {
         const product = await findProduct(barcode);
         if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
 
-        const profile = req.user?.healthProfile;
-        const data = present(product, profile);
-        const alternatives = data.analysis.status === 'OK' ? [] : await findAlternatives(product, profile);
+        const people = peopleOf(req.user);
+        const data = present(product, people);
+        const alternatives = data.status === 'OK' ? [] : await findAlternatives(product, people);
         res.json({ success: true, data, alternatives });
     } catch (err) {
         if (err instanceof LookupUnavailable) {
@@ -60,7 +61,8 @@ const searchByIngredient = async (req, res) => {
         // Escape the text so it is matched literally and cannot run as a pattern
         const match = { $regex: query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
         const products = await Product.find({ $or: [{ ingredientsText: match }, { ingredients: match }] }).limit(20).lean();
-        const data = products.map(p => present(p, req.user?.healthProfile));
+        const people = peopleOf(req.user);
+        const data = products.map(p => present(p, people));
         res.json({ success: true, count: data.length, data });
     } catch (err) {
         console.error('Search failed:', err.message);

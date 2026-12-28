@@ -72,7 +72,7 @@ const IngredientGuide = () => {
 
             {results?.products.length > 0 && <h2 className="text-sm font-bold text-gray-300 mt-5 mb-2">{t('Products with it', 'जिन प्रोडक्ट में है')}</h2>}
             {results?.products.map(p => {
-                const verdict = getVerdict(p.analysis.status);
+                const verdict = getVerdict(p.status);
                 return (
                     <button key={p.barcode} onClick={() => navigate('/result', { state: { product: p, barcode: p.barcode, fromLibrary: true } })} className="w-full flex items-center gap-3 bg-white/5 p-2 rounded-xl mb-2 text-left">
                         <ProductImage product={p} className="w-12 h-12 rounded-lg object-cover" />

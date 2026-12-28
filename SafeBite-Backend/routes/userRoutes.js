@@ -1,13 +1,26 @@
 const express = require('express');
-const router = express.Router();
 const { requireDevice } = require('../middlewares/deviceAuth');
-const { getUserProfile, updateProfile, syncFcmToken, logProduct } = require('../controllers/userController');
+const { createAccountLimiter } = require('../middlewares/ipLimiter');
+const { getUserProfile, updateProfile, addPerson, updatePerson, removePerson, syncFcmToken, logProduct } = require('../controllers/userController');
+const { signIn, signOut, download, remove } = require('../controllers/accountController');
 
-router.use(requireDevice);
+module.exports = () => {
+    const router = express.Router();
+    const accountLimiter = createAccountLimiter();
+    router.use(requireDevice);
 
-router.get('/me', getUserProfile);
-router.put('/update', updateProfile);
-router.post('/fcm', syncFcmToken);
-router.post('/log', logProduct);
+    router.get('/me', getUserProfile);
+    router.put('/update', updateProfile);
+    router.post('/family', addPerson);
+    router.put('/family/:id', updatePerson);
+    router.delete('/family/:id', removePerson);
+    router.post('/fcm', syncFcmToken);
+    router.post('/log', logProduct);
 
-module.exports = router;
+    router.post('/sign-in', accountLimiter, signIn);
+    router.post('/sign-out', signOut);
+    router.get('/export', accountLimiter, download);
+    router.delete('/', accountLimiter, remove);
+
+    return router;
+};

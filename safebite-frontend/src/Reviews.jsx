@@ -64,6 +64,7 @@ const Reviews = ({ barcode, lang }) => {
                     <textarea required maxLength={500} value={draft.comment} onChange={e => setDraft({ ...draft, comment: e.target.value })}
                         aria-label={t('Your review', 'आपका रिव्यू')} placeholder={t('What did you think?', 'आपको कैसा लगा?')}
                         className="w-full bg-black border border-white/10 rounded-xl p-3 text-white text-sm h-24" />
+                    <p className="text-xs text-gray-400">{t('Everyone can see your review with the name from your profile.', 'आपका रिव्यू प्रोफ़ाइल के नाम के साथ सबको दिखेगा।')}</p>
                     <button type="submit" disabled={posting} className="w-full bg-[#1DBF73] text-black font-bold py-3 rounded-xl disabled:opacity-50">
                         {t('Post review', 'पोस्ट करें')}
                     </button>

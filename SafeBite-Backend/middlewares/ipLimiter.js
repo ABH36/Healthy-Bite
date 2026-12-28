@@ -21,5 +21,6 @@ module.exports = {
     // Indian mobile networks put many people behind one address, so this is generous.
     createGeneralLimiter: () => limiter(10 * MINUTE, 1000, 'Too many requests. Please try again in a few minutes.'),
     createSearchLimiter: () => limiter(MINUTE, 30, 'Too many searches. Please wait a minute.'),
+    createAccountLimiter: () => limiter(10 * MINUTE, 60, 'Too many requests. Please try again in a few minutes.'),
     createLoginLimiter: () => limiter(15 * MINUTE, 5, 'Too many failed logins. Please try again in 15 minutes.', { skipSuccessfulRequests: true })
 };

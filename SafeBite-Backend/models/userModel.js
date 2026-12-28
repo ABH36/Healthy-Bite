@@ -1,43 +1,51 @@
 const mongoose = require('mongoose');
 
-const userSchema = new mongoose.Schema({
-    deviceId: { type: String, required: true, unique: true },
-    
-    // SHA-256 of the secret key held by the user's device. Never returned by queries by default.
-    deviceKeyHash: { type: String, select: false },
+const AGE_GROUPS = ['adult', 'teen', 'child']; // 18+, 12 to 17, under 12
 
-    name: { type: String, default: "User" }, // For Profile
-    
-    // ✅ NEW: Gamification Fields
+const foodNeeds = {
+    ageGroup: { type: String, enum: AGE_GROUPS },
+    dietType: { type: String, default: 'No Preference' },
+    watch: [String], // nutrients to limit
+    allergens: [String],
+    // Old profiles only. Still read by the rules, and cleared on the next save.
+    age: { type: Number },
+    conditions: [String]
+};
+
+const userSchema = new mongoose.Schema({
+    // The phone that created this profile. Device.js decides who may open it.
+    deviceId: { type: String, required: true, unique: true },
+    // False only for profiles from before device keys existed
+    claimed: { type: Boolean, default: false },
+    firebaseUid: { type: String, unique: true, sparse: true }, // set after Google sign-in
+
+    consent: { version: Number, at: Date },
+
+    name: { type: String, default: 'User' },
+    healthProfile: foodNeeds,
+    family: [{
+        name: { type: String, required: true },
+        healthProfile: foodNeeds,
+        guardianConfirmedAt: Date // set when the account owner confirmed for a person under 18
+    }],
+
     currentStreak: { type: Number, default: 0 },
     bestStreak: { type: Number, default: 0 },
-    lastLogDate: { type: Date }, // ✅ BUG FIX: Changed from String to Date object for robust timezone calculation
-
-    healthProfile: {
-        age: { type: Number },
-        gender: { type: String },
-        dietType: { type: String, default: 'No Preference' }, // Added from previous step
-        watch: [String], // nutrients the user wants to limit
-        conditions: [String], // old profiles only; read by watchList() and cleared on the next save
-        allergens: [String]
-    },
-
-    fcmToken: { type: String },
-
+    lastLogDate: { type: Date },
     dailyLog: [{
-        date: String, // "YYYY-MM-DD"
+        date: String, // YYYY-MM-DD
         products: [{
             barcode: String,
             name: String,
             verdict: String, // AVOID, LIMIT, OK or UNKNOWN; missing on old entries
             time: { type: Date, default: Date.now }
         }]
-    }]
-}, {
-    timestamps: true
-});
+    }],
 
-// ✅ INDEX: Faster lookup for notifications, sparse means only users with tokens are indexed
+    fcmToken: { type: String } // old profiles only, moved to Device when the phone returns
+}, { timestamps: true });
+
 userSchema.index({ fcmToken: 1 }, { sparse: true });
 
 module.exports = mongoose.model('User', userSchema);
+module.exports.AGE_GROUPS = AGE_GROUPS;

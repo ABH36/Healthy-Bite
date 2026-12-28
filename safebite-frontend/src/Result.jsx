@@ -96,8 +96,7 @@ const ReportModal = ({ product, t, onClose }) => {
     );
 };
 
-const Result = () => {
-    const { state } = useLocation();
+const Result = ({ state }) => {
     const navigate = useNavigate();
     const lang = getLanguage();
     const t = (en, hi) => (lang === 'hi' ? hi : en);
@@ -107,14 +106,21 @@ const Result = () => {
     const [reporting, setReporting] = useState(false);
     const [compareItem] = useState(() => JSON.parse(localStorage.getItem('safebite_compare_item') || 'null'));
 
-    const status = product?.analysis.status;
+    // Start with the person who has the biggest problem
+    const people = product?.people;
+    const [personId, setPersonId] = useState(() => people?.find(p => p.analysis.status === product.status)?.id);
+    const status = product?.status;
     useEffect(() => {
         if (status === 'AVOID') navigator.vibrate?.([300, 150, 300]);
     }, [status]);
 
     if (!product) return <NotFound barcode={state?.barcode} t={t} />;
 
-    const { analysis, ingredients } = product;
+    const { ingredients } = product;
+    const person = people?.find(p => p.id === personId);
+    const analysis = person?.analysis || product.analysis;
+    const nameOf = (p) => (p.id === 'me' && p.name === 'User' ? t('You', 'आप') : p.name);
+    const affected = people?.filter(p => p.analysis.status === status) || [];
     const verdict = getVerdict(status);
     const VerdictIcon = verdict.icon;
     const alternatives = state.alternatives || [];
@@ -129,7 +135,7 @@ const Result = () => {
     };
 
     const share = async () => {
-        const text = `${product.name}: ${verdict[lang]}${main ? ` (${main.title[lang]})` : ''}. HealthyBite`;
+        const text = `${product.name}: ${verdict[lang]}${main && !people ? ` (${main.title[lang]})` : ''}. HealthyBite`; // never a family member's needs
         try {
             if (navigator.share) await navigator.share({ title: 'HealthyBite', text, url: window.location.origin });
             else { await navigator.clipboard.writeText(`${text} ${window.location.origin}`); alert(t('Copied', 'कॉपी हो गया')); }
@@ -155,12 +161,28 @@ const Result = () => {
                 <div className="flex flex-col items-center px-6 text-center">
                     <VerdictIcon size={52} className={verdict.text} />
                     <h1 className={`text-3xl font-black mt-2 ${verdict.text}`}>{verdict[lang]}</h1>
-                    {main && status !== 'OK' && <p className="text-white font-bold text-base mt-1">{main.title[lang]}</p>}
+                    {affected.length > 0 && <p className="text-white font-bold text-base mt-1">{affected.length === people.length ? t('For everyone', 'सबके लिए') : affected.map(nameOf).join(', ')}</p>}
+                    {!people && main && status !== 'OK' && <p className="text-white font-bold text-base mt-1">{main.title[lang]}</p>}
                     <p className="text-gray-200 text-sm mt-2">{product.name}{product.brand && ` · ${product.brand}`}</p>
                 </div>
             </header>
 
             <div className="px-3 mt-4 space-y-3 max-w-md mx-auto">
+                {state.saved && <p role="status" className="text-sm text-yellow-200 bg-yellow-900/40 border border-yellow-500/30 rounded-2xl p-3">{t('No connection. This is a saved answer and may not match your family list any more.', 'इंटरनेट नहीं है। यह सेव किया हुआ जवाब है और अब आपके परिवार की सूची से मेल न खाए।')}</p>}
+                {people && (
+                    <section aria-label={t('Your family', 'आपका परिवार')} className="bg-[#121212] rounded-2xl p-2 border border-white/5">
+                        {people.map(p => {
+                            const v = getVerdict(p.analysis.status);
+                            return (
+                                <button key={p.id} aria-pressed={p.id === personId} onClick={() => setPersonId(p.id)} className={`w-full flex items-center gap-3 p-3 rounded-xl text-left ${p.id === personId ? 'bg-white/10' : ''}`}>
+                                    <v.icon size={20} className={`${v.text} shrink-0`} />
+                                    <span className="flex-1 min-w-0 font-bold text-white text-sm break-words">{nameOf(p)}</span>
+                                    <span className={`text-sm font-bold ${v.text}`}>{v[lang]}</span>
+                                </button>
+                            );
+                        })}
+                    </section>
+                )}
                 <div className="flex gap-2">
                     <button onClick={log} disabled={logged} className={`${action} ${logged ? 'bg-white/10 text-white' : 'bg-white text-black'}`}>
                         {logged ? <Check size={18} /> : <Plus size={18} />} {logged ? t('Added', 'जुड़ गया') : t('I ate this', 'मैंने खाया')}
@@ -169,7 +191,7 @@ const Result = () => {
                 </div>
 
                 <section className="bg-[#121212] rounded-2xl p-4 border border-white/5">
-                    <h2 className="font-bold text-white text-base mb-1">{t('Why', 'क्यों')}</h2>
+                    <h2 className="font-bold text-white text-base mb-1">{person ? `${t('Why', 'क्यों')}: ${nameOf(person)}` : t('Why', 'क्यों')}</h2>
                     {analysis.reasons.length > 0
                         ? <ul>{analysis.reasons.map((r, i) => <Reason key={`${r.code}-${i}`} reason={r} lang={lang} />)}</ul>
                         : <p className="text-sm text-gray-300">{t('Sugar, saturated fat and salt are not high.', 'चीनी, सैचुरेटेड फैट और नमक ज़्यादा नहीं है।')}</p>}
@@ -189,7 +211,7 @@ const Result = () => {
 
                 {alternatives.length > 0 && (
                     <section className="bg-[#121212] rounded-2xl p-4 border border-white/5">
-                        <h2 className="font-bold text-white text-base flex items-center gap-2 mb-2"><Leaf size={18} className="text-[#1DBF73]" /> {t('Better options for you', 'आपके लिए बेहतर विकल्प')}</h2>
+                        <h2 className="font-bold text-white text-base flex items-center gap-2 mb-2"><Leaf size={18} className="text-[#1DBF73]" /> {people ? t('OK for the whole family', 'पूरे परिवार के लिए ठीक') : t('Better options for you', 'आपके लिए बेहतर विकल्प')}</h2>
                         {alternatives.map(alt => (
                             <button key={alt.barcode} onClick={() => navigate('/result', { state: { product: alt, barcode: alt.barcode } })} className="w-full flex items-center gap-3 py-2 text-left">
                                 <ProductImage product={alt} className="w-12 h-12 rounded-xl object-cover bg-white/5" />
@@ -230,4 +252,10 @@ const Result = () => {
     );
 };
 
-export default Result;
+// A new product starts with a fresh page: nobody selected, nothing logged
+const ResultPage = () => {
+    const { state } = useLocation();
+    return <Result key={state?.barcode} state={state} />;
+};
+
+export default ResultPage;

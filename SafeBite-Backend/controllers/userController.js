@@ -1,70 +1,82 @@
 const Product = require('../models/productModel');
 const { toEvaluable } = require('../services/productService');
-const { evaluate, watchList, ALLERGENS, DIETS, WATCH } = require('../engine/evaluate');
+const { evaluate } = require('../engine/evaluate');
+const { MAX_FAMILY, toPublicPerson, readPerson, hasConsent, recordConsent } = require('../services/people');
 
-const GENDERS = ['Male', 'Female', 'Other'];
+const KEEP_LOG_DAYS = 90; // the privacy policy promises this
 
 // Only these fields ever leave the server
 const toPublicProfile = (user) => ({
     name: user.name,
+    me: toPublicPerson('me', user.name, user.healthProfile),
+    family: user.family.map(p => toPublicPerson(String(p._id), p.name, p.healthProfile)),
+    signedIn: Boolean(user.firebaseUid),
+    consentNeeded: !hasConsent(user),
     currentStreak: user.currentStreak,
     bestStreak: user.bestStreak,
-    healthProfile: {
-        age: user.healthProfile?.age,
-        gender: user.healthProfile?.gender,
-        dietType: user.healthProfile?.dietType || 'No Preference',
-        allergens: user.healthProfile?.allergens || [],
-        watch: watchList(user.healthProfile)
-    },
     dailyLog: user.dailyLog
 });
 
-// 1. GET USER PROFILE (req.user is set by requireDevice)
 const getUserProfile = (req, res) => {
     res.json({ success: true, data: toPublicProfile(req.user) });
 };
 
-// 2. UPDATE PROFILE
-const updateProfile = async (req, res) => {
-    const { name, age, gender, watch = [], allergens = [], dietType = 'No Preference' } = req.body || {};
-
-    const hasAge = age !== undefined && age !== null && age !== 0;
-    const isListOf = (list, allowed) => Array.isArray(list) && list.every(item => allowed.includes(item));
-    const valid = (name === undefined || (typeof name === 'string' && name.length <= 60))
-        && (!hasAge || (Number.isInteger(age) && age > 0 && age <= 120))
-        && (gender === undefined || GENDERS.includes(gender))
-        && DIETS.includes(dietType)
-        && isListOf(watch, WATCH)
-        && isListOf(allergens, ALLERGENS);
-    // Reject instead of silently dropping: a lost allergy would be dangerous
-    if (!valid) return res.status(400).json({ message: "Please check the profile details." });
+// Shared by every change to a person. `change` returns false when that person does not exist.
+const savePerson = (isOwner, change) => async (req, res) => {
+    const { user, body } = req;
+    const person = readPerson(isOwner ? { ...body, ageGroup: 'adult' } : body);
+    if (!person) return res.status(400).json({ message: 'Please check the profile details.' });
+    if (!recordConsent(user, body)) return res.status(400).json({ code: 'CONSENT_REQUIRED', message: 'Please accept the privacy policy.' });
+    if (person.healthProfile.ageGroup !== 'adult') {
+        if (body.guardian !== true) return res.status(400).json({ code: 'GUARDIAN_REQUIRED', message: 'Only a parent or guardian can add a person under 18.' });
+        person.guardianConfirmedAt = new Date();
+    }
 
     try {
-        if (name !== undefined) req.user.name = name.trim() || 'User';
-        req.user.healthProfile = {
-            age: hasAge ? age : undefined,
-            gender,
-            dietType,
-            watch: [...new Set(watch)],
-            allergens: [...new Set(allergens)]
-        };
-        await req.user.save();
-        res.json({ success: true, data: toPublicProfile(req.user) });
+        if (change(user, person, req.params.id) === false) return res.status(404).json({ message: 'Person not found' });
+        await user.save();
+        res.json({ success: true, data: toPublicProfile(user) });
     } catch (err) {
         console.error('Profile update failed:', err.message);
-        res.status(500).json({ message: "Update Failed" });
+        res.status(500).json({ message: 'Update Failed' });
     }
 };
 
-// 3. SYNC FCM TOKEN
+const updateProfile = savePerson(true, (user, person) => { Object.assign(user, person); });
+
+const addToFamily = savePerson(false, (user, person) => { user.family.push(person); });
+const addPerson = (req, res) => {
+    if (req.user.family.length >= MAX_FAMILY) return res.status(400).json({ code: 'FAMILY_FULL', message: 'The family list is full.' });
+    return addToFamily(req, res);
+};
+
+const updatePerson = savePerson(false, (user, person, id) => {
+    const existing = user.family.id(id);
+    if (!existing) return false;
+    Object.assign(existing, { guardianConfirmedAt: undefined, ...person });
+});
+
+const removePerson = async (req, res) => {
+    const existing = req.user.family.id(req.params.id);
+    if (!existing) return res.status(404).json({ message: 'Person not found' });
+    try {
+        existing.deleteOne();
+        await req.user.save();
+        res.json({ success: true, data: toPublicProfile(req.user) });
+    } catch (err) {
+        console.error('Removing a person failed:', err.message);
+        res.status(500).json({ message: 'Update Failed' });
+    }
+};
+
 const syncFcmToken = async (req, res) => {
     const { token } = req.body || {};
     if (typeof token !== 'string' || !token || token.length > 4096) {
         return res.status(400).json({ message: "Invalid token" });
     }
     try {
-        req.user.fcmToken = token;
-        await req.user.save();
+        req.device.fcmToken = token;
+        await req.device.save();
         res.json({ success: true });
     } catch (err) {
         console.error('Token sync failed:', err.message);
@@ -153,6 +165,9 @@ const logProduct = async (req, res) => {
             verdict
         });
         
+        const oldest = localDay(new Date(Date.now() - KEEP_LOG_DAYS * 24 * 60 * 60 * 1000), userTimezone);
+        for (const old of user.dailyLog.filter(d => d.date < oldest)) old.deleteOne();
+
         // Update Best Streak
         if (user.currentStreak > user.bestStreak) {
             user.bestStreak = user.currentStreak;
@@ -174,4 +189,4 @@ const logProduct = async (req, res) => {
     }
 };
 
-module.exports = { getUserProfile, updateProfile, syncFcmToken, logProduct };
+module.exports = { getUserProfile, updateProfile, addPerson, updatePerson, removePerson, syncFcmToken, logProduct };

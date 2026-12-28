@@ -8,7 +8,8 @@ const reportSchema = new mongoose.Schema({
         enum: ['Wrong Ingredients', 'Incorrect Risk', 'Incorrect Risk Score', 'Barcode Error', 'Other'],
         required: true 
     },
-    deviceId: { type: String },
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    deviceId: { type: String }, // old reports only
     description: { type: String },
     
     // 🔧 FIX 1: Add 'Rejected' to enum

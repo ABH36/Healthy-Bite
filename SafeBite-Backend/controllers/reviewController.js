@@ -3,7 +3,7 @@ const Review = require('../models/Review');
 const BARCODE = /^[0-9]{8,14}$/;
 const isRating = (value) => Number.isInteger(value) && value >= 1 && value <= 5;
 
-// deviceId is private: never return it
+// The author's identity is private: never return it
 const toPublicReview = ({ _id, userName, healthRating, tasteRating, comment, date }) =>
     ({ _id, userName, healthRating, tasteRating, comment, date });
 
@@ -45,7 +45,7 @@ exports.postReview = async (req, res) => {
 
     try {
         const review = await Review.findOneAndUpdate(
-            { barcode: String(barcode), deviceId: req.user.deviceId },
+            { barcode: String(barcode), user: req.user._id },
             { userName: req.user.name, healthRating, tasteRating, comment: text, date: new Date() },
             { upsert: true, returnDocument: 'after', runValidators: true }
         ).lean();

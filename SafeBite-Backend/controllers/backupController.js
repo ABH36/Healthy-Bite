@@ -2,8 +2,6 @@ const fs = require("fs");
 const path = require("path");
 
 const Product = require("../models/productModel");
-const User = require("../models/userModel")
-const Report = require("../models/Report");
 const Alert = require("../models/Alert");
 const HealthCard = require("../models/HealthCard");
 
@@ -16,9 +14,8 @@ exports.triggerBackup = async (req, res) => {
     const backup = {
       meta: { createdAt: new Date() },
       data: {
+        // No personal data here: a copy would outlive an account that its owner deleted
         products: await Product.find(),
-        users: await User.find(),
-        reports: await Report.find(),
         alerts: await Alert.find(),
         cards: await HealthCard.find()
       }

@@ -1,5 +1,6 @@
 const Alert = require('../models/Alert');
 const User = require('../models/userModel');
+const Device = require('../models/Device');
 const { getMessaging } = require('../config/firebaseAdmin');
 
 // @desc    Create Alert & Send Push Notification
@@ -30,11 +31,9 @@ const createAlert = async (req, res) => {
 
         // 2. SEND PUSH NOTIFICATION 🔔 (Scalable Batching)
         // ✅ BUG FIX: Optimized query (lean) and batch sending (500 tokens limit)
-        const users = await User.find({ fcmToken: { $ne: null } })
-            .select('fcmToken')
-            .lean();
-            
-        const allTokens = users.map(u => u.fcmToken).filter(Boolean);
+        // User still holds the tokens of old profiles that have not come back yet
+        const [devices, users] = await Promise.all([Device, User].map(M => M.find({ fcmToken: { $ne: null } }).select('fcmToken').lean()));
+        const allTokens = [...new Set([...devices, ...users].map(d => d.fcmToken).filter(Boolean))];
 
         if (allTokens.length > 0) {
             // FCM multicast limit is 500 tokens per request

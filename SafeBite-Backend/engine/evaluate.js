@@ -136,7 +136,7 @@ const evaluate = (product, profile = null) => {
     else if (mineral && !hasList) add('check', 'minerals-no-list', text('Additives not known', 'एडिटिव पता नहीं'), text('We do not have a readable ingredient list.', 'हमारे पास सामग्री की साफ़ सूची नहीं है।'));
 
     // 4. Facts about additives
-    const isChild = profile?.age > 0 && profile.age < 12;
+    const isChild = profile?.ageGroup ? profile.ageGroup === 'child' : profile?.age > 0 && profile.age < 12;
     for (const fact of FACTS) {
         const by = findMatch(fact, label.items, label);
         if (!by) continue;

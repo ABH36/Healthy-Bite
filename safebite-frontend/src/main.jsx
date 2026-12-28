@@ -27,10 +27,10 @@ window.addEventListener('touchend', e => {
 // Older versions cached private profiles and verdicts here. Remove them from users' phones.
 window.caches?.delete('safebite-api-cache').catch(() => {});
 
-// Verdicts saved by older versions used the old, wrong rules
-if (localStorage.getItem('hb_rules_version') !== '2') {
+// Verdicts saved by older versions used other rules, or did not cover the family
+if (localStorage.getItem('hb_rules_version') !== '3') {
     clearSavedVerdicts();
-    localStorage.setItem('hb_rules_version', '2');
+    localStorage.setItem('hb_rules_version', '3');
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

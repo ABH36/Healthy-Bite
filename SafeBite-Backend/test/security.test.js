@@ -23,7 +23,7 @@ const call = async (method, path, { body, headers = {} } = {}) => {
 };
 
 const saveProfile = (headers, extra = {}) => call('PUT', '/api/user/update', {
-    headers, body: { name: 'Asha', age: 9, gender: 'Female', watch: ['Sugar'], allergens: ['Peanuts'], dietType: 'Jain', ...extra }
+    headers, body: { consent: true, name: 'Asha', watch: ['Sugar'], allergens: ['Peanuts'], dietType: 'Jain', ...extra }
 });
 
 before(async () => {
@@ -54,8 +54,8 @@ test('a user can save and read their own profile', async () => {
     assert.equal((await saveProfile(me)).status, 200);
     const { status, data } = await call('GET', '/api/user/me', { headers: me });
     assert.equal(status, 200);
-    assert.deepEqual(data.data.healthProfile.allergens, ['Peanuts']);
-    assert.ok(!JSON.stringify(data).includes('deviceKeyHash'));
+    assert.deepEqual(data.data.me.allergens, ['Peanuts']);
+    assert.ok(!JSON.stringify(data).match(/keyHash|firebaseUid|consentAt/));
 });
 
 test('knowing a device ID is not enough to read or change a profile', async () => {
@@ -69,7 +69,7 @@ test('knowing a device ID is not enough to read or change a profile', async () =
     assert.equal((await call('GET', `/api/user/${victim['x-device-id']}`, { headers: newDevice() })).status, 404);
 
     const { data } = await call('GET', '/api/user/me', { headers: victim });
-    assert.deepEqual(data.data.healthProfile.allergens, ['Peanuts']);
+    assert.deepEqual(data.data.me.allergens, ['Peanuts']);
 });
 
 test('parallel first requests from a new phone all succeed', async () => {
@@ -97,7 +97,7 @@ test('reviews do not expose device IDs and are limited to one per person', async
 
     assert.equal(posted.status, 200);
     assert.ok(!JSON.stringify([posted.data, data]).includes('device_'));
-    assert.equal(await Review.countDocuments({ deviceId: me['x-device-id'] }), 1);
+    assert.equal(await Review.countDocuments({ comment: 'Edited' }), 1);
 });
 
 test('a scan uses the profile of its owner and works without one', async () => {

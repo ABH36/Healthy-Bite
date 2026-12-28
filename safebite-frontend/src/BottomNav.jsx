@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, Scan, User, Activity } from 'lucide-react';
+import { Home, Scan, Users, Activity } from 'lucide-react';
 
 const BottomNav = () => {
     const navigate = useNavigate();
@@ -56,14 +56,14 @@ const BottomNav = () => {
                     </div>
                 </button>
 
-                {/* 👤 PROFILE */}
+                {/* FAMILY */}
                 <button
                     onClick={() => navTo('/profile')}
                     className="relative flex flex-col items-center justify-center w-14 h-12 group transition-transform active:scale-90"
                 >
                     <div className={`flex flex-col items-center transition-all duration-300 ${isActive('/profile') ? 'text-[#1DBF73]' : 'text-gray-500 group-hover:text-gray-300'}`}>
-                        <User size={22} strokeWidth={isActive('/profile') ? 2.5 : 2} />
-                        <span className="text-[9px] font-black uppercase mt-1 tracking-tighter">Profile</span>
+                        <Users size={22} strokeWidth={isActive('/profile') ? 2.5 : 2} />
+                        <span className="text-[9px] font-black uppercase mt-1 tracking-tighter">Family</span>
                     </div>
                 </button>
 

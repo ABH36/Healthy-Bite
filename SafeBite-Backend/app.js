@@ -30,7 +30,7 @@ const createApp = () => {
     app.use(express.json({ limit: '50kb' }));
 
     app.use('/api/products', require('./routes/productRoutes')());
-    app.use('/api/user', require('./routes/userRoutes'));
+    app.use('/api/user', require('./routes/userRoutes')());
     app.use('/api/report', require('./routes/reportRoutes'));
     app.use('/api/admin', require('./routes/adminRoutes')());
     app.use('/api/content', require('./routes/contentRoutes'));

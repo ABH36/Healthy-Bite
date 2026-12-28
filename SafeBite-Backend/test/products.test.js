@@ -8,6 +8,7 @@ const { findProduct, findAlternatives, present, save, LookupUnavailable } = requ
 
 const OLD = 'Old', CODE = '8900000000011';
 const LOW = { sugars: 1, saturates: 0.5, salt: 0.1 };
+const peopleWith = (profile) => [{ id: 'me', name: 'A', profile }];
 let mongo, lookup;
 
 const answer = (product) => lookup.mock.mockImplementation(async () => ({ data: { status: 1, product } }));
@@ -45,13 +46,13 @@ test('products saved before Phase 1 are corrected on the next scan', async () =>
     answer({ product_name: 'Milk powder', ingredients_text: 'Milk solids', nutriments: {} });
     const product = await findProduct('8900000000028');
     assert.equal(product.name, 'Milk powder');
-    assert.equal(present(product, { allergens: ['Dairy'] }).analysis.status, 'AVOID');
+    assert.equal(present(product, peopleWith({ allergens: ['Dairy'] })).analysis.status, 'AVOID');
 });
 
 test('an old product still works when Open Food Facts is down or does not know it', async () => {
     await Product.collection.insertOne({ barcode: '8900000000035', name: OLD, ingredients: ['groundnut', 'salt'], analysis: { status: 'GREEN' } });
     fail(undefined, 'ECONNABORTED');
-    assert.equal(present(await findProduct('8900000000035'), { allergens: ['Peanuts'] }).analysis.status, 'AVOID');
+    assert.equal(present(await findProduct('8900000000035'), peopleWith({ allergens: ['Peanuts'] })).analysis.status, 'AVOID');
     fail({ status: 404 });
     const kept = await findProduct('8900000000035');
     assert.deepEqual([kept.source, kept.ingredientsText], ['manual', 'groundnut, salt']);
@@ -62,7 +63,7 @@ test('better options are OK for this user', async () => {
     await add('8900000000042', 'Rice puffs', 'Rice, salt');
     await add('8900000000059', 'Nut mix', 'Peanuts, salt');
     const chips = await Product.findOne({ barcode: CODE });
-    const names = async (profile) => (await findAlternatives(chips, profile)).map(p => p.name).sort();
-    assert.deepEqual(await names(null), ['Nut mix', 'Rice puffs']);
-    assert.deepEqual(await names({ allergens: ['Peanuts'] }), ['Rice puffs']);
+    const names = async (people) => (await findAlternatives(chips, people)).map(p => p.name).sort();
+    assert.deepEqual(await names([]), ['Nut mix', 'Rice puffs']);
+    assert.deepEqual(await names([...peopleWith({}), ...peopleWith({ allergens: ['Peanuts'] })]), ['Rice puffs']);
 });

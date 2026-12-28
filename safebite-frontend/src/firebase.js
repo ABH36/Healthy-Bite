@@ -10,15 +10,23 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
+let app;
+// null when Firebase is not configured
+export const getFirebaseApp = () => {
+  const { apiKey, projectId, appId } = firebaseConfig;
+  if (!apiKey || !projectId || !appId) return null;
+  app ??= initializeApp(firebaseConfig);
+  return app;
+};
+
 let messagingPromise;
 
 // Push is optional: resolves to null when it is not configured or the browser lacks support.
 const loadMessaging = () => {
   messagingPromise ??= (async () => {
-    const { apiKey, projectId, messagingSenderId, appId } = firebaseConfig;
-    if (!apiKey || !projectId || !messagingSenderId || !appId) return null;
+    if (!getFirebaseApp() || !firebaseConfig.messagingSenderId) return null;
     if (!(await isSupported())) return null;
-    return getMessaging(initializeApp(firebaseConfig));
+    return getMessaging(getFirebaseApp());
   })().catch((error) => {
     console.warn('Push notifications unavailable:', error.message);
     return null;

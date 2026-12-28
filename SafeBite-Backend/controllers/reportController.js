@@ -4,7 +4,7 @@ const Report = require('../models/Report');
 // @route   POST /api/report
 const submitReport = async (req, res) => {
     try {
-        const { deviceId } = req.user;
+        const user = req.user._id;
         const { barcode, productName, issueType, description } = req.body || {};
 
         // 1. Basic Validation
@@ -31,7 +31,7 @@ const submitReport = async (req, res) => {
             barcode: barcode, 
             issueType: issueType,
             status: 'Pending',
-            deviceId
+            user
         });
 
         if (existingReport) {
@@ -40,7 +40,7 @@ const submitReport = async (req, res) => {
 
         // Create Report
         await Report.create({
-            deviceId,
+            user,
             barcode,
             productName: cleanName,
             issueType,
