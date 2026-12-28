@@ -1,4 +1,4 @@
-const Product = require('../models/productModel');
+const { findForUser } = require('../services/labels');
 const { toEvaluable } = require('../services/productService');
 const { evaluate } = require('../engine/evaluate');
 const { MAX_FAMILY, toPublicPerson, readPerson, hasConsent, recordConsent } = require('../services/people');
@@ -95,14 +95,14 @@ const readTimeZone = (req) => {
 const logProduct = async (req, res) => {
     const { user } = req;
     const { barcode } = req.body || {};
-    if (typeof barcode !== 'string') return res.status(400).json({ message: "Barcode required" });
+    if (typeof barcode !== 'string' || !/^[0-9]{8,14}$/.test(barcode)) return res.status(400).json({ message: "Barcode required" });
 
     const userTimezone = readTimeZone(req);
     const today = localDay(new Date(), userTimezone);
 
     try {
         // Fetch Product Details
-        const product = await Product.findOne({ barcode });
+        const product = await findForUser(barcode, user);
         if (!product) return res.status(404).json({ message: "Product not found" });
 
         const verdict = evaluate(toEvaluable(product), user.healthProfile).status;

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, Suspense, lazy } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, Suspense, lazy } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import api from './utils/api';
 import { Scan, Search, Activity, Bell, AlertTriangle, Info, Download, Trash2, Clock, Shield, Flame, X, ArrowRight, Lightbulb } from 'lucide-react';
@@ -18,6 +18,7 @@ const Result = lazy(() => import('./Result'));
 const Family = lazy(() => import('./Family'));
 const IngredientGuide = lazy(() => import('./IngredientGuide'));
 const AdminPanel = lazy(() => import('./AdminPanel'));
+const LabelPage = lazy(() => import('./LabelPage'));
 const Legal = lazy(() => import('./Legal'));
 const About = lazy(() => import('./About')); 
 const Compare = lazy(() => import('./Compare')); 
@@ -419,9 +420,13 @@ function App() {
   const location = useLocation();
   const isScanPage = location.pathname === '/scan';
 
+  // Every page starts at the top, not where the last one was scrolled to
+  const scroller = useRef(null);
+  useLayoutEffect(() => { scroller.current.scrollTop = 0; }, [location.key]);
+
   return (
     <div className="fixed inset-0 bg-[#0A0A0A] text-sans overflow-hidden flex flex-col">
-        <div className={`flex-1 w-full overflow-y-auto overflow-x-hidden ${isScanPage ? '' : 'pb-36'}`}>
+        <div ref={scroller} className={`flex-1 w-full overflow-y-auto overflow-x-hidden ${isScanPage ? '' : 'pb-36'}`}>
             <ErrorBoundary key={location.pathname}>
             <Suspense fallback={
                 <div className="fixed inset-0 bg-[#0A0A0A] flex flex-col items-center justify-center z-50">
@@ -437,6 +442,7 @@ function App() {
                   <Route path="/library" element={<IngredientGuide />} />
                   <Route path="/admin" element={<AdminPanel />} />
                   <Route path="/privacy-policy" element={<Legal page="privacy" />} />
+                  <Route path="/label" element={<LabelPage />} />
                   <Route path="/terms" element={<Legal page="terms" />} />
                   <Route path="/about" element={<About />} /> 
                   <Route path="/compare" element={<Compare />} /> 

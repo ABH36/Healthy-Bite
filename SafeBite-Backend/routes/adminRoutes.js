@@ -5,6 +5,7 @@ const auditLogger = require('../middlewares/auditLogger');
 const { createLoginLimiter } = require('../middlewares/ipLimiter');
 const { verifyPassword } = require('../utils/password');
 const { getDashboardStats, getPendingReports, resolveReport } = require('../controllers/adminController');
+const { getPending, reject } = require('../controllers/labelController');
 const { createAlert, getHistory, deleteAlert } = require('../controllers/alertController');
 
 module.exports = () => {
@@ -29,6 +30,9 @@ module.exports = () => {
     router.get('/stats', getDashboardStats);
     router.get('/reports', getPendingReports);
     router.put('/report/:id', resolveReport);
+
+    router.get('/labels', getPending);
+    router.delete('/label/:id', reject);
 
     router.post('/alert', createAlert);
     router.get('/alerts-history', getHistory);

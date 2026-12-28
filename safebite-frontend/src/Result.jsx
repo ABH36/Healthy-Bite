@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Flag, Leaf, Plus, Scale, Search, Share2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Flag, Leaf, Plus, Camera, Scale, Search, Share2, X } from 'lucide-react';
 import api from './utils/api';
 import { getLanguage } from './utils/lang';
 import { getVerdict, getReasonStyle, NUTRIENTS, LEVELS } from './utils/verdict';
@@ -31,7 +31,8 @@ const NotFound = ({ barcode, t }) => {
             <Search size={48} className="text-gray-400 mb-6" />
             <h1 className="text-2xl font-black text-white mb-2">{t('Product not found', 'प्रोडक्ट नहीं मिला')}</h1>
             <p className="text-gray-300 text-sm mb-8">{t('We do not know this product yet, so we cannot say if it suits you. Please read the pack.', 'यह प्रोडक्ट अभी हमारे पास नहीं है, इसलिए हम नहीं बता सकते कि यह आपके लिए ठीक है या नहीं। कृपया पैकेट पढ़ें।')}</p>
-            <button onClick={() => navigate('/scan')} className="w-full max-w-xs bg-[#1DBF73] text-black py-4 rounded-2xl font-bold mb-3">{t('Scan another', 'दूसरा स्कैन करें')}</button>
+            {barcode && <button onClick={() => navigate('/label', { state: { barcode } })} className="w-full max-w-xs bg-[#1DBF73] text-black py-4 rounded-2xl font-bold mb-3 flex items-center justify-center gap-2"><Camera size={20} />{t('Check it with a photo', 'फ़ोटो से जांचें')}</button>}
+            <button onClick={() => navigate('/scan')} className="w-full max-w-xs bg-white/10 text-white py-4 rounded-2xl font-bold mb-3">{t('Scan another', 'दूसरा स्कैन करें')}</button>
             {barcode && (
                 <button onClick={request} disabled={state === 'sending' || state === 'sent'} className="w-full max-w-xs py-3 text-sm text-gray-200 border border-white/10 rounded-2xl">
                     {state === 'sent' ? t('Thank you, we got it', 'धन्यवाद, हमें मिल गया') : state === 'failed' ? t('Not sent. Try again', 'नहीं गया, फिर कोशिश करें') : t('Ask us to add it', 'इसे जोड़ने को कहें')}
@@ -190,6 +191,12 @@ const Result = ({ state }) => {
                     <button onClick={share} className={`${action} bg-[#1DBF73] text-black`}><Share2 size={18} /> {t('Share', 'शेयर')}</button>
                 </div>
 
+                {(ingredients.length === 0 || product.source === 'label') && analysis.isEdible && (
+                    <button onClick={() => navigate('/label', { state: { barcode: product.barcode, name: product.name } })} className={`${action} w-full bg-white/5 text-white border border-white/20`}>
+                        <Camera size={18} /> {product.source === 'label' ? t('Read the pack again', 'पैकेट फिर से पढ़ें') : t('Add the ingredients with a photo', 'फ़ोटो से सामग्री जोड़ें')}
+                    </button>
+                )}
+
                 <section className="bg-[#121212] rounded-2xl p-4 border border-white/5">
                     <h2 className="font-bold text-white text-base mb-1">{person ? `${t('Why', 'क्यों')}: ${nameOf(person)}` : t('Why', 'क्यों')}</h2>
                     {analysis.reasons.length > 0
@@ -243,6 +250,7 @@ const Result = ({ state }) => {
 
                 <p className="text-xs text-gray-400 text-center px-4 pt-2">
                     {t('Based on the label information we have. Recipes change, so always check the pack. This is not medical advice.', 'यह हमारे पास मौजूद लेबल की जानकारी पर आधारित है। रेसिपी बदल सकती है, हमेशा पैकेट देखें। यह डॉक्टरी सलाह नहीं है।')}
+                    {product.source === 'label' && ` ${t('You added this label yourself.', 'यह लेबल आपने खुद जोड़ा है।')}`}
                     {product.source === 'openfoodfacts' && <> {t('Product data', 'प्रोडक्ट डेटा')}: <a className="underline" href="https://openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a> (ODbL).</>}
                 </p>
             </div>

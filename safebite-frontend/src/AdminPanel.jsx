@@ -23,6 +23,8 @@ const AdminPanel = () => {
     // DATA STATE
     const [stats, setStats] = useState(null);
     const [reports, setReports] = useState([]);
+    const [labels, setLabels] = useState([]);
+    const [ai, setAi] = useState(null);
     const [alerts, setAlerts] = useState([]);
     const [backups, setBackups] = useState([]); 
     const [activeTab, setActiveTab] = useState('inventory'); 
@@ -55,6 +57,10 @@ const AdminPanel = () => {
 
             const reportsRes = await api.get(`/api/admin/reports`, config);
             setReports(reportsRes.data.data || []);
+
+            const labelsRes = await api.get(`/api/admin/labels`, config);
+            setLabels(labelsRes.data.data);
+            setAi(labelsRes.data.ai);
 
             const alertsRes = await api.get(`/api/admin/alerts-history`, config);
             setAlerts(alertsRes.data?.data || []);
@@ -133,11 +139,26 @@ const AdminPanel = () => {
             await api.post(`/api/products`, newProduct, getConfig());
             alert(`✅ Product Added: ${newProduct.name}`);
             setNewProduct(EMPTY_PRODUCT);
+            fetchAdminData(token);
         } catch (error) {
             console.error("Add Product Error:", error);
             alert(error.response?.data?.message || "Failed to add product.");
         }
         setTimeout(() => setCooldown(false), 1000);
+    };
+
+    // Opens the label in the product form. It is only added after the admin has checked it.
+    const openLabel = ({ barcode, name, brand, ingredientsText, nutrition, isDrink }) => {
+        const shown = Object.fromEntries(Object.keys(EMPTY_PRODUCT.nutrition).map(key => [key, nutrition?.[key] ?? '']));
+        setNewProduct({ barcode, name, brand, ingredients: ingredientsText, nutrition: shown, isDrink });
+        setActiveTab('inventory');
+    };
+
+    const rejectLabel = async (id) => {
+        try {
+            await api.delete(`/api/admin/label/${id}`, getConfig());
+            fetchAdminData(token);
+        } catch { alert('Action failed'); }
     };
 
     const handleReportAction = async (id, status) => {
@@ -332,9 +353,21 @@ const AdminPanel = () => {
                     <div className="space-y-4 animate-fade-in max-w-4xl mx-auto">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-lg font-bold text-white">Pending User Reports</h2>
-                            <span className="text-xs font-bold bg-white/10 px-3 py-1 rounded-full text-gray-400">{reports.length} Pending</span>
+                            <span className="text-xs font-bold bg-white/10 px-3 py-1 rounded-full text-gray-400">{reports.length + labels.length} Pending</span>
                         </div>
                         
+                        {ai && <p className="text-sm text-gray-300">Photo reading: {ai.available ? 'on' : 'off'}. This month ${ai.usd.toFixed(2)} of ${ai.limitUsd.toFixed(2)}, {ai.reads} reads.</p>}
+                        {labels.map(label => (
+                            <div key={label._id} className="bg-white/5 rounded-2xl p-4 border border-white/10">
+                                <p className="font-bold text-white">New product: {label.name}</p>
+                                <p className="text-xs text-gray-400">{label.barcode}</p>
+                                <p className="text-sm text-gray-300 my-2 break-words">{label.ingredientsText}</p>
+                                <div className="flex gap-3">
+                                    <button onClick={() => openLabel(label)} className="flex-1 bg-green-500/20 text-green-400 border border-green-500/30 py-2 rounded-xl font-bold text-sm">Check and add</button>
+                                    <button onClick={() => rejectLabel(label._id)} className="flex-1 bg-red-500/20 text-red-400 border border-red-500/30 py-2 rounded-xl font-bold text-sm">Reject</button>
+                                </div>
+                            </div>
+                        ))}
                         {reports.length === 0 && (
                             <div className="text-center py-20 border border-dashed border-white/10 rounded-2xl">
                                 <p className="text-gray-500">No pending reports. Great job! 🎉</p>

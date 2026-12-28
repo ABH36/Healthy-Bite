@@ -1,5 +1,7 @@
 const Product = require('../models/productModel');
-const { findProduct, findAlternatives, present, save, LookupUnavailable } = require('../services/productService');
+const Label = require('../models/Label');
+const { findAlternatives, present, save, LookupUnavailable } = require('../services/productService');
+const { findForUser } = require('../services/labels');
 const { peopleOf } = require('../services/people');
 
 const BARCODE = /^[0-9]{8,14}$/;
@@ -10,7 +12,7 @@ const getProductByBarcode = async (req, res) => {
     if (!BARCODE.test(barcode)) return res.status(400).json({ message: 'Invalid barcode' });
 
     try {
-        const product = await findProduct(barcode);
+        const product = await findForUser(barcode, req.user);
         if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
 
         const people = peopleOf(req.user);
@@ -43,6 +45,7 @@ const addProduct = async (req, res) => {
         const product = await save(String(barcode), {
             name: name.trim(), brand: String(brand || '').trim(), ingredientsText: ingredients.trim(), nutrition: values, isDrink: Boolean(isDrink)
         }, 'manual');
+        await Label.updateMany({ barcode: String(barcode) }, { status: 'added' });
         res.status(201).json({ success: true, data: present(product) });
     } catch (err) {
         console.error('Add product failed:', err.message);

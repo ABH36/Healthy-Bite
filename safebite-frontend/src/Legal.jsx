@@ -15,17 +15,18 @@ const PAGES = {
                 ['What we save', [
                     'Your family list: names, age group, allergies, diet and what each person wants to have less of.',
                     'Your food log: products you marked with "I ate this", the time and the result. When you add something new, entries older than 90 days are removed.',
-                    'Your reviews and the mistakes you report.',
+                    'Your reviews, the mistakes you report and the product labels you add.',
                     'A random ID and key for each phone, so that only you can open your list. If you allow notifications, also a notification address for the phone.',
                     'If you sign in: your Google account ID. We do not ask Google for your contacts, mail or files.',
                     'The date when you agreed to this policy, and when you confirmed that you are the parent or guardian of someone under 18.'
                 ]],
-                ['What stays on your phone', ['Your last five scans, the product you are comparing and your language. The camera picture is only used to read the barcode. We do not receive it.']],
+                ['What stays on your phone', ['Your last five scans, the product you are comparing and your language. The camera picture for a barcode is only read on your phone. We do not receive it.']],
                 ['Why we use it', ['To check food for the people on your list, show your last days, keep your list when you change phones, and correct product data. We do not sell your data, show ads or use it for advertising profiles.']],
                 ['What others can see', ['Reviews are public and show the name from your profile. Your allergies, family list and food log are never public.']],
                 ['Who helps us run the app', [
                     'Google Firebase: sign-in and notifications. When you sign in, Google keeps your email address, name and photo in our Firebase project.',
                     'Render (our server, in Singapore), MongoDB (our database) and Vercel (this website). Your data can therefore be stored outside India.',
+                    'Anthropic (USA): if you photograph a label, its AI reads the photo. We send only the photo, never your name or allergies, and we do not keep it. Anthropic can keep it for up to 30 days, or longer if its safety checks or the law require it.',
                     'Open Food Facts: we ask it about a barcode without saying who asked. Your phone loads product pictures from it, and fonts from Google, so they can see your internet address.'
                 ]],
                 ['Children', ['HealthyBite accounts are for people who are 18 or older. Only a parent or legal guardian may add someone under 18. We use their details only to check food, and never to track or advertise to them.']],
@@ -44,17 +45,18 @@ const PAGES = {
                 ['हम क्या सेव करते हैं', [
                     'आपके परिवार की सूची: नाम, उम्र का वर्ग, एलर्जी, खान-पान और किसे क्या कम खाना है।',
                     'आपके खाने का रिकॉर्ड: जिन चीज़ों पर आपने "मैंने खाया" दबाया, समय और नतीजा। नई चीज़ जोड़ने पर 90 दिन से पुराना रिकॉर्ड हट जाता है।',
-                    'आपके रिव्यू और आपकी बताई गलतियां।',
+                    'आपके रिव्यू, आपकी बताई गलतियां और आपके जोड़े गए लेबल।',
                     'हर फ़ोन के लिए एक रैंडम ID और कुंजी, ताकि आपकी सूची सिर्फ़ आप खोल सकें। नोटिफ़िकेशन की अनुमति देने पर फ़ोन का नोटिफ़िकेशन पता भी।',
                     'साइन इन करने पर: आपकी Google खाता ID। हम Google से आपके संपर्क, मेल या फ़ाइलें नहीं मांगते।',
                     'वह तारीख जब आपने यह पॉलिसी मानी, और जब आपने बताया कि आप 18 साल से कम उम्र वाले के माता-पिता या अभिभावक हैं।'
                 ]],
-                ['आपके फ़ोन पर क्या रहता है', ['आपके पिछले पांच स्कैन, तुलना वाला प्रोडक्ट और आपकी भाषा। कैमरे की तस्वीर सिर्फ़ बारकोड पढ़ने के लिए है। वह हमारे पास नहीं आती।']],
+                ['आपके फ़ोन पर क्या रहता है', ['आपके पिछले पांच स्कैन, तुलना वाला प्रोडक्ट और आपकी भाषा। बारकोड के लिए कैमरे की तस्वीर सिर्फ़ आपके फ़ोन पर पढ़ी जाती है। वह हमारे पास नहीं आती।']],
                 ['हम इसका इस्तेमाल क्यों करते हैं', ['आपकी सूची के लोगों के लिए खाने की जांच करने, पिछले दिन दिखाने, फ़ोन बदलने पर सूची बचाने और प्रोडक्ट की जानकारी सुधारने के लिए। हम आपका डेटा नहीं बेचते, विज्ञापन नहीं दिखाते और विज्ञापन के लिए इसका इस्तेमाल नहीं करते।']],
                 ['दूसरे क्या देख सकते हैं', ['रिव्यू सबको दिखते हैं और उनमें आपकी प्रोफ़ाइल का नाम होता है। आपकी एलर्जी, परिवार की सूची और खाने का रिकॉर्ड कभी सार्वजनिक नहीं होते।']],
                 ['ऐप चलाने में कौन मदद करता है', [
                     'Google Firebase: साइन इन और नोटिफ़िकेशन। साइन इन करने पर Google आपका ईमेल, नाम और फ़ोटो हमारे Firebase प्रोजेक्ट में रखता है।',
                     'Render (हमारा सर्वर, सिंगापुर में), MongoDB (हमारा डेटाबेस) और Vercel (यह वेबसाइट)। इसलिए आपका डेटा भारत के बाहर भी रखा जा सकता है।',
+                    'Anthropic (अमेरिका): अगर आप लेबल की फ़ोटो लेते हैं, तो इसका AI फ़ोटो पढ़ता है। हम सिर्फ़ फ़ोटो भेजते हैं, आपका नाम या एलर्जी कभी नहीं, और फ़ोटो अपने पास नहीं रखते। Anthropic इसे 30 दिन तक रख सकता है, या सुरक्षा जांच या कानून के लिए ज़्यादा समय तक।',
                     'Open Food Facts: हम इससे बारकोड की जानकारी लेते हैं, यह बताए बिना कि किसने पूछा। आपका फ़ोन प्रोडक्ट की तस्वीरें इससे और फ़ॉन्ट Google से लेता है, इसलिए वे आपका इंटरनेट पता देख सकते हैं।'
                 ]],
                 ['बच्चे', ['HealthyBite खाता 18 साल या ज़्यादा उम्र वालों के लिए है। 18 साल से कम उम्र वाले को सिर्फ़ माता-पिता या कानूनी अभिभावक जोड़ सकते हैं। उनकी जानकारी सिर्फ़ खाने की जांच के लिए है, उन पर नज़र रखने या विज्ञापन के लिए नहीं।']],

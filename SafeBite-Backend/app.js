@@ -27,6 +27,7 @@ const createApp = () => {
     });
 
     app.use(createGeneralLimiter());
+    app.use('/api/labels', require('./routes/labelRoutes')());
     app.use(express.json({ limit: '50kb' }));
 
     app.use('/api/products', require('./routes/productRoutes')());

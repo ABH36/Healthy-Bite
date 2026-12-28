@@ -22,5 +22,7 @@ module.exports = {
     createGeneralLimiter: () => limiter(10 * MINUTE, 1000, 'Too many requests. Please try again in a few minutes.'),
     createSearchLimiter: () => limiter(MINUTE, 30, 'Too many searches. Please wait a minute.'),
     createAccountLimiter: () => limiter(10 * MINUTE, 60, 'Too many requests. Please try again in a few minutes.'),
+    // Many phones share an address, but every read costs money
+    createPhotoLimiter: () => limiter(60 * MINUTE, 60, 'Too many photos. Please try again later or type the label.'),
     createLoginLimiter: () => limiter(15 * MINUTE, 5, 'Too many failed logins. Please try again in 15 minutes.', { skipSuccessfulRequests: true })
 };

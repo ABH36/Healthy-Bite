@@ -34,9 +34,9 @@ const toRecord = (facts, source, checkedAt = new Date()) => ({
     ...facts, source, partial: false, dataVersion: DATA_VERSION, checkedAt, analysis: { status: evaluate(facts).status, engineVersion: ENGINE_VERSION }
 });
 
-const save = (barcode, facts, source) => Product.findOneAndUpdate(
+const save = (barcode, facts, source, partial = false) => Product.findOneAndUpdate(
     { barcode },
-    toRecord(facts, source),
+    { ...toRecord(facts, source), partial },
     { upsert: true, returnDocument: 'after', runValidators: true }
 );
 
@@ -59,7 +59,7 @@ const findProduct = async (barcode) => {
     if (!facts && saved.partial) return saved; // still incomplete, and says so
     // Known only to us, or our copy has more detail: keep it
     const { name, brand, image, ingredientsText } = toEvaluable(saved);
-    return save(barcode, { ...facts, name, brand, image, ingredientsText }, 'manual');
+    return save(barcode, { ...facts, name, brand, image, ingredientsText }, saved.partial ? saved.source : 'manual', saved.partial);
 };
 
 const WORST_FIRST = ['AVOID', 'UNKNOWN', 'LIMIT', 'OK'];

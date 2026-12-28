@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import api from './utils/api';
+import { saveToHistory } from './utils/history';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Zap, AlertTriangle, ScanLine, Camera, WifiOff, RefreshCw } from 'lucide-react'; 
 
@@ -75,18 +76,7 @@ const Scanner = () => {
     const handleSuccess = (code, responseData) => {
         const productData = responseData.data;
 
-        const historyItem = {
-            barcode: code,
-            name: productData.name,
-            brand: productData.brand,
-            status: productData.status,
-            image: productData.image,
-            fullData: productData 
-        };
-
-        const existing = JSON.parse(localStorage.getItem('safebite_history') || '[]');
-        const newHistory = [historyItem, ...existing.filter(i => i.barcode !== code)].slice(0, 5);
-        localStorage.setItem('safebite_history', JSON.stringify(newHistory));
+        saveToHistory(code, productData);
 
         navigate('/result', { 
             state: { 
