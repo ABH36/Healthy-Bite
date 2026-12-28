@@ -26,7 +26,7 @@ const PAGES = {
                 ['Who helps us run the app', [
                     'Google Firebase: sign-in and notifications. When you sign in, Google keeps your email address, name and photo in our Firebase project.',
                     'Render (our server, in Singapore), MongoDB (our database) and Vercel (this website). Your data can therefore be stored outside India.',
-                    'Anthropic (USA): if you photograph a label, its AI reads the photo. We send only the photo, never your name or allergies, and we do not keep it. Anthropic can keep it for up to 30 days, or longer if its safety checks or the law require it.',
+                    'Google Gemini: if you photograph a label, this AI reads the photo. We send only the photo, never your name or allergies, and we do not keep it. Google can keep it for a limited time, normally up to 55 days, to check for misuse or if the law requires it. It does not use it to improve its products.',
                     'Open Food Facts: we ask it about a barcode without saying who asked. Your phone loads product pictures from it, and fonts from Google, so they can see your internet address.'
                 ]],
                 ['Children', ['HealthyBite accounts are for people who are 18 or older. Only a parent or legal guardian may add someone under 18. We use their details only to check food, and never to track or advertise to them.']],
@@ -56,7 +56,7 @@ const PAGES = {
                 ['ऐप चलाने में कौन मदद करता है', [
                     'Google Firebase: साइन इन और नोटिफ़िकेशन। साइन इन करने पर Google आपका ईमेल, नाम और फ़ोटो हमारे Firebase प्रोजेक्ट में रखता है।',
                     'Render (हमारा सर्वर, सिंगापुर में), MongoDB (हमारा डेटाबेस) और Vercel (यह वेबसाइट)। इसलिए आपका डेटा भारत के बाहर भी रखा जा सकता है।',
-                    'Anthropic (अमेरिका): अगर आप लेबल की फ़ोटो लेते हैं, तो इसका AI फ़ोटो पढ़ता है। हम सिर्फ़ फ़ोटो भेजते हैं, आपका नाम या एलर्जी कभी नहीं, और फ़ोटो अपने पास नहीं रखते। Anthropic इसे 30 दिन तक रख सकता है, या सुरक्षा जांच या कानून के लिए ज़्यादा समय तक।',
+                    'Google Gemini: अगर आप लेबल की फ़ोटो लेते हैं, तो यह AI फ़ोटो पढ़ता है। हम सिर्फ़ फ़ोटो भेजते हैं, आपका नाम या एलर्जी कभी नहीं, और फ़ोटो अपने पास नहीं रखते। Google गलत इस्तेमाल की जांच या कानून के लिए इसे सीमित समय, आम तौर पर 55 दिन तक, रख सकता है। वह इसे अपने प्रोडक्ट सुधारने के लिए इस्तेमाल नहीं करता।',
                     'Open Food Facts: हम इससे बारकोड की जानकारी लेते हैं, यह बताए बिना कि किसने पूछा। आपका फ़ोन प्रोडक्ट की तस्वीरें इससे और फ़ॉन्ट Google से लेता है, इसलिए वे आपका इंटरनेट पता देख सकते हैं।'
                 ]],
                 ['बच्चे', ['HealthyBite खाता 18 साल या ज़्यादा उम्र वालों के लिए है। 18 साल से कम उम्र वाले को सिर्फ़ माता-पिता या कानूनी अभिभावक जोड़ सकते हैं। उनकी जानकारी सिर्फ़ खाने की जांच के लिए है, उन पर नज़र रखने या विज्ञापन के लिए नहीं।']],

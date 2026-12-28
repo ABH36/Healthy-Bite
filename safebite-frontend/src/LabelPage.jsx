@@ -110,7 +110,7 @@ const LabelPage = () => {
                         <Keyboard size={18} />{t('Type it instead', 'खुद टाइप करें')}
                     </button>
                     <p className="text-xs text-gray-400">
-                        {t('The photos are read by an AI service (Anthropic, USA). We do not keep them. Please do not photograph people.', 'फ़ोटो एक AI सेवा (Anthropic, अमेरिका) पढ़ती है। हम उन्हें नहीं रखते। कृपया लोगों की फ़ोटो न लें।')}{' '}
+                        {t('The photos are read by Gemini, an AI from Google. We do not keep them. Please do not photograph people.', 'फ़ोटो Google का AI, Gemini, पढ़ता है। हम उन्हें नहीं रखते। कृपया लोगों की फ़ोटो न लें।')}{' '}
                         <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline">{t('Privacy policy', 'प्राइवेसी पॉलिसी')}</a>
                     </p>
                 </div>

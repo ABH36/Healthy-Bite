@@ -43,7 +43,7 @@ before(async () => {
         });
     }).listen(0);
     await new Promise(resolve => ai.once('listening', resolve));
-    Object.assign(process.env, { ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: `http://127.0.0.1:${ai.address().port}`, JWT_SECRET: crypto.randomBytes(32).toString('hex'), AI_MODEL: '', AI_MONTHLY_LIMIT_USD: '' });
+    Object.assign(process.env, { ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: `http://127.0.0.1:${ai.address().port}`, JWT_SECRET: crypto.randomBytes(32).toString('hex'), AI_MODEL: '', AI_MONTHLY_LIMIT_USD: '', GEMINI_API_KEY: '', GEMINI_BASE_URL: `http://127.0.0.1:${ai.address().port}`, NODE_ENV: 'test' });
     mongo = await MongoMemoryServer.create();
     await mongoose.connect(mongo.getUri('labels'));
     await Label.init();
@@ -53,7 +53,8 @@ before(async () => {
     base = `http://127.0.0.1:${server.address().port}`;
 });
 after(async () => { server?.close(); ai?.close(); ai?.closeAllConnections(); await mongoose.disconnect(); await mongo?.stop(); });
-beforeEach(async () => { aiRequests = []; aiReply = reply(ANSWER); process.env.AI_MONTHLY_LIMIT_USD = ''; await AiBudget.deleteMany(); });
+const CLAUDE = { ANTHROPIC_API_KEY: 'test-key', GEMINI_API_KEY: '', AI_MODEL: '', GEMINI_PAID_PLAN: '', NODE_ENV: 'test' };
+beforeEach(async () => { Object.assign(process.env, CLAUDE); aiRequests = []; aiReply = reply(ANSWER); process.env.AI_MONTHLY_LIMIT_USD = ''; await AiBudget.deleteMany(); });
 
 test('a photo becomes text and numbers for the user to check, and nothing is saved', async () => {
     const { status, data } = await phone().read([PHOTO, PHOTO]);
@@ -165,4 +166,51 @@ test('added labels are part of the download and of deletion', async () => {
     assert.deepEqual((await p.call('GET', '/api/user/export')).data.productsYouAdded.map(l => l.barcode), ['8900000000035']);
     await p.call('DELETE', '/api/user', { confirm: 'DELETE' });
     assert.equal(await Label.countDocuments({ barcode: '8900000000035' }), 0);
+});
+
+const GEMINI = { ANTHROPIC_API_KEY: '', GEMINI_API_KEY: 'gemini-key' };
+const geminiReply = (answer, extra) => [200, { candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'thinking', thought: true }, { text: JSON.stringify(answer) }] }, ...extra }], usageMetadata: { promptTokenCount: 2000, candidatesTokenCount: 300, thoughtsTokenCount: 100 } }];
+const busy = [503, { error: { status: 'UNAVAILABLE' } }];
+
+test('Gemini reads the same way, books its cost and gets nothing about the person', async () => {
+    Object.assign(process.env, GEMINI);
+    aiReply = () => geminiReply(ANSWER);
+    const { status, data } = await phone().read();
+    assert.deepEqual([status, data.data.name, data.data.nutrition], [200, 'Masala Peanuts', { sugars: 2, saturates: 6.5, salt: 2 }]);
+    assert.match(aiRequests[0].url, /gemini-3\.5-flash-lite:generateContent$/); // the key is not in the address
+    assert.equal(aiRequests[0].headers['x-goog-api-key'], 'gemini-key');
+    assert.doesNotMatch(JSON.stringify(aiRequests), /device_/);
+    assert.equal((await month()).microUsd, 1600); // 2000 x $0.30 + 400 x $2.50 per million
+});
+
+test('a busy Gemini is tried again, then its backup model, and refusals are free', async () => {
+    Object.assign(process.env, GEMINI);
+    const answers = [busy, busy, geminiReply(ANSWER)];
+    aiReply = () => answers.shift();
+    assert.equal((await phone().read()).status, 200);
+    assert.deepEqual(aiRequests.map(r => r.url.match(/models\/(.*):/)[1]), ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.6-flash']);
+    assert.equal((await month()).microUsd, 6000);
+    aiReply = () => [400, { error: { status: 'INVALID_ARGUMENT' } }];
+    assert.equal((await phone().read()).status, 502);
+    assert.deepEqual([aiRequests.length, (await month()).microUsd], [4, 6000]);
+});
+
+test('a cut-off or blocked Gemini answer is never used', async () => {
+    Object.assign(process.env, GEMINI);
+    for (const answer of [geminiReply(ANSWER, { finishReason: 'MAX_TOKENS' }), geminiReply(ANSWER, { finishReason: 'RECITATION' }), [200, { promptFeedback: { blockReason: 'OTHER' } }], [200, {}]]) {
+        aiReply = () => answer;
+        assert.equal((await phone().read()).status, 502);
+    }
+});
+
+test('photos of users never go to the free Gemini plan', async () => {
+    Object.assign(process.env, GEMINI, { NODE_ENV: 'production' });
+    assert.equal((await phone().read()).data.code, 'AI_OFF');
+    assert.equal(aiRequests.length, 0);
+    Object.assign(process.env, { NODE_ENV: 'test', RENDER: 'true' });
+    assert.equal((await phone().read()).data.code, 'AI_OFF');
+    delete process.env.RENDER;
+    Object.assign(process.env, { NODE_ENV: 'production', GEMINI_PAID_PLAN: 'yes' });
+    aiReply = () => geminiReply(ANSWER);
+    assert.equal((await phone().read()).status, 200);
 });

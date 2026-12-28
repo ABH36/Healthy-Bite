@@ -1,24 +1,16 @@
-const Anthropic = require('@anthropic-ai/sdk');
+const claude = require('./ai/claude');
+const gemini = require('./ai/gemini');
 
 // The AI only copies what is printed. It never judges the food: the tested rules in engine/ do that.
 
-// US dollars per million tokens, which is the same as millionths of a dollar per token
-const MODELS = {
-    'claude-opus-5-6': { input: 4, output: 20, fallback: { input: 5, output: 25 } },
-    'claude-haiku-5-5': { input: 0.1, output: 0.5 }
-};
-const MAX_TOKENS = 8000;
-const MAX_IMAGE_TOKENS = 4784;
 const PROMPT_TOKENS = 4000; // generous: instructions and schema
+const PROVIDERS = [claude, gemini];
 
-const modelName = () => process.env.AI_MODEL || 'claude-opus-5-6';
-
-let client;
-const getClient = () => {
-    if (!process.env.ANTHROPIC_API_KEY || !MODELS[modelName()]) return null;
-    // No automatic retry: a request that timed out may already have been paid for
-    client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 90000, maxRetries: 0 });
-    return client;
+// AI_MODEL decides. Without it, the first provider with a key uses its default model.
+const choose = () => {
+    const name = process.env.AI_MODEL;
+    const provider = PROVIDERS.find(p => (name ? p.MODELS[name] : p.isConfigured()));
+    return provider?.isConfigured() ? { provider, model: name || provider.DEFAULT_MODEL } : null;
 };
 
 const SYSTEM = `You copy text from photos of Indian food packs for people with allergies. A missing or changed word can hurt someone.
@@ -59,19 +51,8 @@ class ReadFailed extends Error {
 }
 
 const highestCost = (images) => {
-    const { input, output, fallback = { input, output } } = MODELS[modelName()];
-    const one = (price) => (images * MAX_IMAGE_TOKENS + PROMPT_TOKENS) * price.input + MAX_TOKENS * price.output;
-    // A declined answer can be billed, and then the second model's answer as well
-    return Math.ceil(one({ input, output }) + (MODELS[modelName()].fallback ? one(fallback) : 0));
-};
-
-const costOf = (response) => {
-    const { input, output, fallback } = MODELS[modelName()];
-    const cost = (usage, price) => ((usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) + (usage.cache_read_input_tokens || 0)) * price.input
-        + (usage.output_tokens || 0) * price.output;
-    const steps = response.usage.iterations;
-    if (!steps?.length) return cost(response.usage, response.model === modelName() || !fallback ? { input, output } : fallback);
-    return steps.reduce((sum, step) => sum + cost(step, step.type === 'fallback_message' && fallback ? fallback : { input, output }), 0);
+    const { provider, model } = choose();
+    return Math.ceil(provider.highestCost(model, images, PROMPT_TOKENS));
 };
 
 const grams = (value) => (typeof value === 'number' && value >= 0 && value <= 100 ? Math.round(value * 100) / 100 : null);
@@ -102,39 +83,27 @@ const toFacts = (answer) => ({
     translated: answer.translated === true
 });
 
-// images: [{ type: 'image/jpeg', data: base64 }]. Returns { facts, microUsd }.
+const ASK = 'Copy the label of this one product. The photos can show different sides of the pack.';
+
+// images: [{ type: 'image/jpeg', data: base64 }]. Returns { facts, microUsd, model }.
 const readLabel = async (images) => {
-    const model = modelName();
-    const response = await getClient().beta.messages.create({
-        model,
-        max_tokens: MAX_TOKENS,
-        system: SYSTEM,
-        output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
-        ...(MODELS[model].fallback && { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }),
-        messages: [{
-            role: 'user',
-            content: [
-                ...images.map(({ type, data }) => ({ type: 'image', source: { type: 'base64', media_type: type, data } })),
-                { type: 'text', text: 'Copy the label of this one product. The photos can show different sides of the pack.' }
-            ]
-        }]
-    });
-    const microUsd = costOf(response);
-    if (response.stop_reason !== 'end_turn') throw new ReadFailed(response.stop_reason, microUsd);
+    const { provider, model } = choose();
+    const { text, stopped, microUsd } = await provider.ask({ model, images, system: SYSTEM, ask: ASK, schema: SCHEMA });
+    if (stopped) throw new ReadFailed(stopped, microUsd);
 
     let answer;
-    try { answer = JSON.parse(response.content.filter(block => block.type === 'text').at(-1).text); }
+    try { answer = JSON.parse(text); }
     catch { throw new ReadFailed('unreadable_answer', microUsd); }
-    if (!answer.is_food_label) throw new ReadFailed('NOT_A_LABEL', microUsd);
-    return { facts: toFacts(answer), microUsd };
+    if (!answer?.is_food_label) throw new ReadFailed('NOT_A_LABEL', microUsd);
+    return { facts: toFacts(answer), microUsd, model };
 };
 
-const isAvailable = () => Boolean(getClient());
+const isAvailable = () => Boolean(choose());
 
-// Money may have been spent unless Anthropic clearly refused the request
+// Money may have been spent unless the AI service clearly refused the request
 const costOfError = (err, reserved) => {
     if (err instanceof ReadFailed) return err.microUsd;
-    return err instanceof Anthropic.APIError && err.status ? 0 : reserved;
+    return PROVIDERS.some(p => p.wasRefused(err)) ? 0 : reserved;
 };
 
 module.exports = { readLabel, isAvailable, highestCost, costOfError, toFacts, ReadFailed };
