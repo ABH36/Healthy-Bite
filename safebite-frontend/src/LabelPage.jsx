@@ -20,7 +20,7 @@ const ERRORS = {
 
 const LabelPage = () => {
     const navigate = useNavigate();
-    const { barcode, name: knownName } = useLocation().state || {};
+    const { barcode, name: knownName, onlyNumbers } = useLocation().state || {};
     const lang = getLanguage();
     const t = (en, hi) => (lang === 'hi' ? hi : en);
 
@@ -64,7 +64,7 @@ const LabelPage = () => {
         setBusy(true);
         setError('');
         try {
-            const { data } = await api.post('/api/labels', { barcode, ...form });
+            const { data } = await api.post('/api/labels', onlyNumbers ? { barcode, nutrition: form.nutrition } : { barcode, ...form });
             saveToHistory(barcode, data.data);
             navigate('/result', { replace: true, state: { product: data.data, alternatives: data.alternatives, barcode } });
         } catch (err) { explain(err); setBusy(false); }
@@ -87,7 +87,9 @@ const LabelPage = () => {
 
             {!form && (
                 <div className="space-y-4 px-1">
-                    <p className="text-sm text-gray-200">{t('Take a clear photo of the ingredients and one of the nutrition table.', 'सामग्री की एक साफ़ फ़ोटो लें और एक पोषण तालिका की।')}</p>
+                    <p className="text-sm text-gray-200">{onlyNumbers
+                        ? t(`Take a clear photo of the nutrition table of ${knownName}.`, `${knownName} की पोषण तालिका की साफ़ फ़ोटो लें।`)
+                        : t('Take a clear photo of the ingredients and one of the nutrition table.', 'सामग्री की एक साफ़ फ़ोटो लें और एक पोषण तालिका की।')}</p>
                     <div className="grid grid-cols-3 gap-2">
                         {photos.map((data, i) => (
                             <div key={i} className="relative aspect-square">
@@ -119,21 +121,23 @@ const LabelPage = () => {
             {form && (
                 <form onSubmit={save} className="space-y-4 px-1">
                     {notes && (
-                        <p className={`flex gap-3 text-sm p-3 rounded-xl border ${notes.complete ? 'text-blue-100 bg-blue-900/40 border-blue-500/30' : 'text-yellow-100 bg-yellow-900/40 border-yellow-500/40'}`}>
+                        <p className={`flex gap-3 text-sm p-3 rounded-xl border ${notes.complete || onlyNumbers ? 'text-blue-100 bg-blue-900/40 border-blue-500/30' : 'text-yellow-100 bg-yellow-900/40 border-yellow-500/40'}`}>
                             <AlertTriangle size={20} className="shrink-0" />
                             <span>
-                                {notes.complete
+                                {notes.complete || onlyNumbers
                                     ? t('An AI read this from your photo. It can make mistakes. Please compare it with the pack.', 'यह AI ने आपकी फ़ोटो से पढ़ा है। इसमें गलती हो सकती है। कृपया पैकेट से मिलाएं।')
                                     : t('Part of the ingredient list was not readable. Take a better photo, or add the missing words.', 'सामग्री का कुछ हिस्सा पढ़ा नहीं गया। बेहतर फ़ोटो लें या छूटे हुए शब्द जोड़ें।')}
-                                {notes.translated && ` ${t('It was translated to English.', 'इसका अंग्रेज़ी में अनुवाद किया गया है।')}`}
+                                {notes.translated && !onlyNumbers && ` ${t('It was translated to English.', 'इसका अंग्रेज़ी में अनुवाद किया गया है।')}`}
                             </span>
                         </p>
                     )}
+                    {!onlyNumbers && <>
                     <label className="block text-sm font-bold text-white">{t('Product name', 'प्रोडक्ट का नाम')}<input required maxLength={200} value={form.name} onChange={set('name')} className={FIELD} /></label>
                     <label className="block text-sm font-bold text-white">{t('Brand', 'ब्रांड')}<input maxLength={100} value={form.brand} onChange={set('brand')} className={FIELD} /></label>
                     <label className="block text-sm font-bold text-white">{t('Ingredients, with "Contains" and "May contain"', 'सामग्री, "Contains" और "May contain" के साथ')}
                         <textarea required maxLength={6000} rows={8} value={form.ingredients} onChange={set('ingredients')} className={FIELD} />
                     </label>
+                    </>}
                     <fieldset>
                         <legend className="text-sm font-bold text-white mb-1">{t('In 100 g or 100 ml. Leave empty if not printed.', '100 ग्राम या 100 मिली में। न लिखा हो तो खाली छोड़ें।')}</legend>
                         <div className="grid grid-cols-3 gap-2">
@@ -143,9 +147,9 @@ const LabelPage = () => {
                         </div>
                         <p className="text-xs text-gray-400 mt-1">{t('Salt: 400 mg sodium is 1 g salt.', 'नमक: 400 mg सोडियम यानी 1 g नमक।')}</p>
                     </fieldset>
-                    <label className="flex gap-3 text-sm text-white"><input type="checkbox" checked={form.isDrink} onChange={e => setForm({ ...form, isDrink: e.target.checked })} className="w-5 h-5 accent-[#1DBF73]" />{t('This is a drink', 'यह पीने की चीज़ है')}</label>
+                    {!onlyNumbers && <label className="flex gap-3 text-sm text-white"><input type="checkbox" checked={form.isDrink} onChange={e => setForm({ ...form, isDrink: e.target.checked })} className="w-5 h-5 accent-[#1DBF73]" />{t('This is a drink', 'यह पीने की चीज़ है')}</label>}
                     {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-                    <button type="submit" disabled={busy} className="w-full bg-[#1DBF73] text-black py-4 rounded-xl font-black disabled:opacity-50">{busy ? t('Checking...', 'जांच रहे हैं...') : t('It matches the pack', 'यह पैकेट से मिलता है')}</button>
+                    <button type="submit" disabled={busy || (onlyNumbers && Object.values(form.nutrition).every(v => v === ''))} className="w-full bg-[#1DBF73] text-black py-4 rounded-xl font-black disabled:opacity-50">{busy ? t('Checking...', 'जांच रहे हैं...') : t('It matches the pack', 'यह पैकेट से मिलता है')}</button>
                 </form>
             )}
         </div>

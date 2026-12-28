@@ -214,3 +214,24 @@ test('photos of users never go to the free Gemini plan', async () => {
     aiReply = () => geminiReply(ANSWER);
     assert.equal((await phone().read()).status, 200);
 });
+
+test('missing numbers can be added, without touching our ingredients, allergens and known numbers', async () => {
+    const barcode = '8900000000202';
+    await require('../models/productModel').create({ barcode, name: 'Noodles', source: 'manual', dataVersion: 2, checkedAt: new Date(), ingredientsText: 'Wheat flour, salt. May contain mustard', allergenTags: ['en:peanuts'], nutrition: { sugars: 3 } });
+    const [mine, other] = [phone(), phone()];
+    const scan = async (p) => (await p.call('GET', `/api/products/barcode/${barcode}`)).data.data;
+    const send = (body) => mine.call('POST', '/api/labels', { barcode, ...body });
+    assert.equal((await scan(mine)).status, 'UNKNOWN');
+    assert.equal((await send({ nutrition: { sugars: '', saturates: '' } })).status, 400);
+    assert.equal((await send({ nutrition: { salt: 400 } })).status, 400);
+
+    const saved = await send({ name: 'Changed', nutrition: { sugars: 90, saturates: 8, salt: 2 } });
+    assert.deepEqual([saved.data.data.name, saved.data.data.status], ['Noodles', 'LIMIT']);
+    assert.deepEqual(saved.data.data.analysis.nutrients.map(n => n.amount), [3, 8, 2]);
+    assert.equal((await scan(other)).status, 'UNKNOWN');
+    for (const allergen of ['Peanuts', 'Mustard']) {
+        await mine.call('PUT', '/api/user/update', { consent: true, name: 'Asha', allergens: [allergen] });
+        assert.equal((await scan(mine)).status, 'AVOID', allergen);
+    }
+    assert.equal((await Label.findOne({ barcode })).ingredientsText, 'Wheat flour, salt. May contain mustard'); // what the admin will see
+});

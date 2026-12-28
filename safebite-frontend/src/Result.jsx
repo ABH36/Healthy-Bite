@@ -200,6 +200,12 @@ const Result = ({ state }) => {
                     </button>
                 )}
 
+                {ingredients.length > 0 && product.source !== 'label' && analysis.nutrients.some(n => n.level === 'unknown') && (
+                    <button onClick={() => navigate('/label', { state: { barcode: product.barcode, name: product.name, onlyNumbers: true } })} className={`${action} w-full bg-white/5 text-white border border-white/20`}>
+                        <Camera size={18} /> {t('Add the missing numbers from the pack', 'पैकेट से छूटे हुए नंबर जोड़ें')}
+                    </button>
+                )}
+
                 <section className="bg-[#121212] rounded-2xl p-4 border border-white/5">
                     <h2 className="font-bold text-white text-base mb-1">{person ? `${t('Why', 'क्यों')}: ${nameOf(person)}` : t('Why', 'क्यों')}</h2>
                     {analysis.reasons.length > 0

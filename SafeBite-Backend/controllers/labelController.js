@@ -2,7 +2,7 @@ const Label = require('../models/Label');
 const reader = require('../services/labelReader');
 const budget = require('../services/aiBudget');
 const { findForUser } = require('../services/labels');
-const { findAlternatives, present } = require('../services/productService');
+const { findProduct, findAlternatives, present, toEvaluable } = require('../services/productService');
 const { peopleOf } = require('../services/people');
 const { parseIngredients, isReadable } = require('../engine/parse');
 
@@ -43,9 +43,22 @@ const readPhotos = async (req, res) => {
 
 const amount = (value) => (value === null || value === undefined || value === '' ? null : Number(value));
 
+// For a pack whose ingredients we know, the user only adds the numbers. The rest is ours, word for word.
+const withKnownText = async (body) => {
+    if (body?.ingredients !== undefined || typeof body?.barcode !== 'string' || !BARCODE.test(body.barcode)) return body;
+    const known = await findProduct(body.barcode);
+    if (!known) return body;
+    const { name, brand, ingredientsText, isDrink } = toEvaluable(known);
+    const hasNumber = Object.values(body.nutrition || {}).some(v => amount(v) !== null);
+    return hasNumber ? { barcode: body.barcode, nutrition: body.nutrition, name: name.slice(0, 200), brand: (brand || '').slice(0, 100), ingredients: ingredientsText.slice(0, 6000), isDrink } : body;
+};
+
 // Saves what the user confirmed or typed, and answers like a scan
 const saveLabel = async (req, res) => {
-    const { barcode, name, brand = '', ingredients, nutrition, isDrink } = req.body || {};
+    let body;
+    try { body = await withKnownText(req.body); }
+    catch { return res.status(503).json({ message: 'The food database is not answering. Please try again.' }); }
+    const { barcode, name, brand = '', ingredients, nutrition, isDrink } = body || {};
     const isText = (value, max) => typeof value === 'string' && value.length <= max;
     const amounts = { sugars: amount(nutrition?.sugars), saturates: amount(nutrition?.saturates), salt: amount(nutrition?.salt) };
     const valid = typeof barcode === 'string' && BARCODE.test(barcode)
