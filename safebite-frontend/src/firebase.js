@@ -34,11 +34,10 @@ const loadMessaging = () => {
   return messagingPromise;
 };
 
-export const requestPermission = async () => {
+// Only after permission was given (see utils/notifications.js)
+export const getPushToken = async () => {
   const messaging = await loadMessaging();
-  if (!messaging) return null;
-  if ((await Notification.requestPermission()) !== 'granted') return null;
-  return getToken(messaging, { vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY });
+  return messaging && getToken(messaging, { vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY });
 };
 
 // Returns a function that stops listening.

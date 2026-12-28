@@ -1,7 +1,7 @@
 const express = require('express');
 const { requireDevice } = require('../middlewares/deviceAuth');
 const { createAccountLimiter } = require('../middlewares/ipLimiter');
-const { getUserProfile, updateProfile, addPerson, updatePerson, removePerson, syncFcmToken, logProduct } = require('../controllers/userController');
+const { getUserProfile, updateProfile, addPerson, updatePerson, removePerson, syncFcmToken, removeFcmToken, logProduct } = require('../controllers/userController');
 const { signIn, signOut, download, remove } = require('../controllers/accountController');
 
 module.exports = () => {
@@ -15,6 +15,7 @@ module.exports = () => {
     router.put('/family/:id', updatePerson);
     router.delete('/family/:id', removePerson);
     router.post('/fcm', syncFcmToken);
+    router.delete('/fcm', removeFcmToken);
     router.post('/log', logProduct);
 
     router.post('/sign-in', accountLimiter, signIn);

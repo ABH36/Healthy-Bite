@@ -11,20 +11,6 @@ firebase.initializeApp({
 });
 
 // Retrieve an instance of Firebase Messaging so that it can handle background messages.
-const messaging = firebase.messaging();
+firebase.messaging();
 
-// Handle Background Notifications
-messaging.onBackgroundMessage((payload) => {
-  console.log('[firebase-messaging-sw.js] Received background message ', payload);
-  
-  // Customize notification here
-  const notificationTitle = payload.notification.title;
-  const notificationOptions = {
-    body: payload.notification.body,
-    icon: '/pwa-192x192.png', // Uses our new icon
-    badge: '/pwa-192x192.png',
-    vibrate: [200, 100, 200]
-  };
-
-  self.registration.showNotification(notificationTitle, notificationOptions);
-});
+// Our messages carry their own title and text, so Firebase shows them. Showing them here too would double them.

@@ -7,7 +7,7 @@ const randomHex = (bytes) =>
 export const getDeviceId = () => {
     let id = localStorage.getItem(ID);
     if (!id) {
-        id = 'device_' + crypto.randomUUID();
+        id = `device_${randomHex(16)}`;
         localStorage.setItem(ID, id);
     }
     return id;
@@ -44,6 +44,6 @@ export const resetDevice = () => {
 
 // After signing out or deleting: keep only the language
 export const eraseThisPhone = () => {
-    const keep = ['safeBite_lang', 'safebite_lang', 'hb_rules_version'];
+    const keep = ['safeBite_lang', 'hb_rules_version'];
     Object.keys(localStorage).filter(k => /^(safebite_|hb_)/i.test(k) && !keep.includes(k)).forEach(k => localStorage.removeItem(k));
 };

@@ -32,6 +32,8 @@ const createApp = () => {
 
     app.use('/api/products', require('./routes/productRoutes')());
     app.use('/api/user', require('./routes/userRoutes')());
+    app.use('/api/stock', require('./routes/stockRoutes'));
+    app.use('/api/jobs', require('./routes/jobRoutes')());
     app.use('/api/report', require('./routes/reportRoutes'));
     app.use('/api/admin', require('./routes/adminRoutes')());
     app.use('/api/content', require('./routes/contentRoutes'));

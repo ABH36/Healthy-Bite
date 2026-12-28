@@ -1,8 +1,12 @@
-export const getLanguage = () => {
-    return localStorage.getItem('safeBite_lang') || 'en';
-};
+const KEY = 'safeBite_lang';
 
-export const setLanguage = (lang) => {
-    localStorage.setItem('safeBite_lang', lang);
-    window.location.reload(); // Simple reload to apply changes globally
+export const getLanguage = () => localStorage.getItem(KEY) || (navigator.language?.startsWith('hi') ? 'hi' : 'en');
+
+// Changing the language reloads the app, so one value per visit is enough
+export const lang = getLanguage() === 'hi' ? 'hi' : 'en';
+export const t = (en, hi) => (lang === 'hi' ? hi : en);
+
+export const toggleLanguage = () => {
+    localStorage.setItem(KEY, lang === 'hi' ? 'en' : 'hi');
+    window.location.reload();
 };

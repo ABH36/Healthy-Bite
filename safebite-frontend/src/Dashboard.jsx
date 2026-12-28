@@ -13,10 +13,11 @@ const Dashboard = () => {
     const lang = getLanguage();
     const t = (en, hi) => (lang === 'hi' ? hi : en);
     const [log, setLog] = useState(null);
+    const [streak, setStreak] = useState(0);
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
-        api.get('/api/user/me').then(({ data }) => setLog(data.data.dailyLog || [])).catch(() => setFailed(true));
+        api.get('/api/user/me').then(({ data }) => { setLog(data.data.dailyLog || []); setStreak(data.data.currentStreak); }).catch(() => setFailed(true));
     }, []);
 
     const week = lastDays(7).map(date => ({ date, products: log?.find(d => d.date === date)?.products || [] }));
@@ -42,6 +43,8 @@ const Dashboard = () => {
                             ? t('Nothing logged yet. Tap "I ate this" after a scan.', 'अभी कुछ नहीं जुड़ा। स्कैन के बाद "मैंने खाया" दबाएं।')
                             : t(`${less} of ${all.length} items were ones to have less of.`, `${all.length} में से ${less} चीज़ें कम खाने वाली थीं।`)}
                     </p>
+
+                    {streak > 1 && <p className="text-sm text-gray-300 px-1">{t(`${streak} days in a row`, `लगातार ${streak} दिन`)}</p>}
 
                     <div className="bg-[#121212] border border-white/5 rounded-2xl p-4">
                         <div className="flex items-end justify-between gap-2 h-32">

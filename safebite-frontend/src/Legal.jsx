@@ -15,6 +15,7 @@ const PAGES = {
                 ['What we save', [
                     'Your family list: names, age group, allergies, diet and what each person wants to have less of.',
                     'Your food log: products you marked with "I ate this", the time and the result. When you add something new, entries older than 90 days are removed.',
+                    'The things you keep on your "At home" list and their expiry dates.',
                     'Your reviews, the mistakes you report and the product labels you add.',
                     'A random ID and key for each phone, so that only you can open your list. If you allow notifications, also a notification address for the phone.',
                     'If you sign in: your Google account ID. We do not ask Google for your contacts, mail or files.',
@@ -45,6 +46,7 @@ const PAGES = {
                 ['हम क्या सेव करते हैं', [
                     'आपके परिवार की सूची: नाम, उम्र का वर्ग, एलर्जी, खान-पान और किसे क्या कम खाना है।',
                     'आपके खाने का रिकॉर्ड: जिन चीज़ों पर आपने "मैंने खाया" दबाया, समय और नतीजा। नई चीज़ जोड़ने पर 90 दिन से पुराना रिकॉर्ड हट जाता है।',
+                    'आपकी "घर में" सूची की चीज़ें और उनकी एक्सपायरी तारीख।',
                     'आपके रिव्यू, आपकी बताई गलतियां और आपके जोड़े गए लेबल।',
                     'हर फ़ोन के लिए एक रैंडम ID और कुंजी, ताकि आपकी सूची सिर्फ़ आप खोल सकें। नोटिफ़िकेशन की अनुमति देने पर फ़ोन का नोटिफ़िकेशन पता भी।',
                     'साइन इन करने पर: आपकी Google खाता ID। हम Google से आपके संपर्क, मेल या फ़ाइलें नहीं मांगते।',

@@ -3,6 +3,8 @@ const { toEvaluable } = require('../services/productService');
 const { evaluate } = require('../engine/evaluate');
 const { MAX_FAMILY, toPublicPerson, readPerson, hasConsent, recordConsent } = require('../services/people');
 
+const { localDay } = require('../utils/days');
+
 const KEEP_LOG_DAYS = 90; // the privacy policy promises this
 
 // Only these fields ever leave the server
@@ -70,12 +72,13 @@ const removePerson = async (req, res) => {
 };
 
 const syncFcmToken = async (req, res) => {
-    const { token } = req.body || {};
+    const { token, language } = req.body || {};
     if (typeof token !== 'string' || !token || token.length > 4096) {
         return res.status(400).json({ message: "Invalid token" });
     }
     try {
         req.device.fcmToken = token;
+        req.device.language = language === 'hi' ? 'hi' : 'en';
         await req.device.save();
         res.json({ success: true });
     } catch (err) {
@@ -83,8 +86,6 @@ const syncFcmToken = async (req, res) => {
         res.status(500).json({ message: "Token Sync Failed" });
     }
 };
-
-const localDay = (date, timeZone) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(date);
 
 const readTimeZone = (req) => {
     const zone = req.headers['x-timezone'] || 'Asia/Kolkata';
@@ -189,4 +190,16 @@ const logProduct = async (req, res) => {
     }
 };
 
-module.exports = { getUserProfile, updateProfile, addPerson, updatePerson, removePerson, syncFcmToken, logProduct };
+// Notifications off for this phone
+const removeFcmToken = async (req, res) => {
+    try {
+        req.device.fcmToken = undefined;
+        await req.device.save();
+        res.json({ success: true });
+    } catch (err) {
+        console.error('Token removal failed:', err.message);
+        res.status(500).json({ message: 'Server Error' });
+    }
+};
+
+module.exports = { removeFcmToken, getUserProfile, updateProfile, addPerson, updatePerson, removePerson, syncFcmToken, logProduct };

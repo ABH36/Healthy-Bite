@@ -6,6 +6,7 @@ import { getLanguage } from './utils/lang';
 import { getVerdict, getReasonStyle, NUTRIENTS, LEVELS } from './utils/verdict';
 import ProductImage from './ProductImage';
 import Reviews from './Reviews';
+import KeepAtHome from './KeepAtHome';
 
 const ISSUES = [
     ['Wrong Ingredients', 'गलत सामग्री'],
@@ -190,6 +191,8 @@ const Result = ({ state }) => {
                     </button>
                     <button onClick={share} className={`${action} bg-[#1DBF73] text-black`}><Share2 size={18} /> {t('Share', 'शेयर')}</button>
                 </div>
+
+                {!product.analysis.isEdible ? null : <KeepAtHome product={product} />}
 
                 {(ingredients.length === 0 || product.source === 'label') && analysis.isEdible && (
                     <button onClick={() => navigate('/label', { state: { barcode: product.barcode, name: product.name } })} className={`${action} w-full bg-white/5 text-white border border-white/20`}>

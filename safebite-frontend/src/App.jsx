@@ -1,459 +1,80 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, Suspense, lazy } from 'react';
-import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
-import api from './utils/api';
-import { Scan, Search, Activity, Bell, AlertTriangle, Info, Download, Trash2, Clock, Shield, Flame, X, ArrowRight, Lightbulb } from 'lucide-react';
-import { getLanguage, setLanguage } from './utils/lang';
-import { today } from './utils/days';
-import { getVerdict } from './utils/verdict';
-import ProductImage from './ProductImage';
-
-// Import Static Components
+import { Routes, Route, useLocation } from 'react-router-dom';
+import { X } from 'lucide-react';
+import Home from './Home';
 import BottomNav from './BottomNav';
-import TopBar from './TopBar';
-import SplashScreen from './SplashScreen'; 
+import SplashScreen from './SplashScreen';
+import ErrorBoundary from './ErrorBoundary';
+import { listenForMessages } from './firebase';
+import { t } from './utils/lang';
+import { notificationsOn } from './utils/notifications';
 
-// ✅ Lazy Load Heavy Pages (Code Splitting)
 const Scanner = lazy(() => import('./Scanner'));
 const Result = lazy(() => import('./Result'));
-const Family = lazy(() => import('./Family'));
-const IngredientGuide = lazy(() => import('./IngredientGuide'));
-const AdminPanel = lazy(() => import('./AdminPanel'));
 const LabelPage = lazy(() => import('./LabelPage'));
+const Stock = lazy(() => import('./Stock'));
+const Family = lazy(() => import('./Family'));
+const Dashboard = lazy(() => import('./Dashboard'));
+const Compare = lazy(() => import('./Compare'));
+const IngredientGuide = lazy(() => import('./IngredientGuide'));
+const About = lazy(() => import('./About'));
 const Legal = lazy(() => import('./Legal'));
-const About = lazy(() => import('./About')); 
-const Compare = lazy(() => import('./Compare')); 
-const Dashboard = lazy(() => import('./Dashboard')); 
+const AdminPanel = lazy(() => import('./AdminPanel'));
 
-import { requestPermission, listenForMessages } from './firebase';
-import ErrorBoundary from './ErrorBoundary';
-
-const haptic = () => { if (navigator.vibrate) navigator.vibrate(15); };
-
-// --- 🏠 HOME COMPONENT ---
-const Home = () => {
-  const navigate = useNavigate();
-  
-  const [eatenToday, setEatenToday] = useState([]);
-  const [streak, setStreak] = useState(0); 
-  const [lang, setLang] = useState(localStorage.getItem('safebite_lang') || getLanguage() || 'en');
-  const [alerts, setAlerts] = useState([]);
-  const [deferredPrompt, setDeferredPrompt] = useState(null);
-  const [history, setHistory] = useState([]);
-  const [compareItem, setCompareItem] = useState(localStorage.getItem('safebite_compare_item'));
-  const [isOffline, setIsOffline] = useState(!navigator.onLine);
-  const [userName, setUserName] = useState('User');
-  const [dailyCard, setDailyCard] = useState(null);
-
-  // ✅ Splash Screen Logic
-  const [loading, setLoading] = useState(() => {
-      return !sessionStorage.getItem('hb_splash_shown');
-  });
-
-  // 💡 FETCH DAILY CARD (ADMIN CONTENT)
-  useEffect(() => {
-      const fetchCard = async () => {
-          try {
-              const res = await api.get(`/api/content/daily-card?lang=${lang}`);
-              if (res.data.success) setDailyCard(res.data.data);
-          } catch { console.error("Card sync fail"); }
-      };
-      fetchCard();
-  }, [lang]);
-
-  useEffect(() => {
-      if (loading) {
-          const timer = setTimeout(() => {
-              setLoading(false);
-              sessionStorage.setItem('hb_splash_shown', 'true'); 
-          }, 2200);
-          return () => clearTimeout(timer);
-      }
-  }, [loading]);
-
-  // Notification Logic... (No changes)
-  useEffect(() => {
-      const syncToken = async () => {
-          try {
-              // ✅ Check if service workers are supported
-              if (!('serviceWorker' in navigator)) return;
-              
-              const token = await requestPermission();
-              if (token) {
-                  const isSynced = localStorage.getItem("hb_fcm_synced");
-                  if (!isSynced) {
-                      await api.post(`/api/user/fcm`, { token });
-                      localStorage.setItem("hb_fcm_synced", "true");
-                  }
-              }
-          } catch (e) { 
-              if (e.name === 'AbortError') {
-                  console.warn("🔔 Notification Sync: Service worker not yet active. Retrying later.");
-              } else {
-                  console.error("Token Sync Failed", e); 
-              }
-          }
-      };
-      syncToken();
-      const stopListening = listenForMessages(payload => {
-          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-          alert(`🚨 ${payload.notification.title}\n${payload.notification.body}`);
-      });
-
-      // ✅ Fetch User Name
-      const fetchProfile = async () => {
-        try {
-            const res = await api.get(`/api/user/me`);
-            if (res.data?.data?.name) {
-                setUserName(res.data.data.name);
-            }
-        } catch { console.warn("Profile fetch failed"); }
-      };
-      fetchProfile();
-      return stopListening;
-  }, []);
-
-  const toggleLang = () => {
-      haptic();
-      const newLang = lang === 'en' ? 'hi' : 'en';
-      setLang(newLang);
-      localStorage.setItem('safebite_lang', newLang);
-      setLanguage(newLang);
-  };
-
-  // PWA Install Logic... (No changes)
-  useEffect(() => {
-    const handler = (e) => { e.preventDefault(); setDeferredPrompt(prev => prev ? prev : e); };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
-
-  const handleInstallClick = async () => {
-    haptic();
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') setDeferredPrompt(null);
-  };
-
-  // ✅ Time-based Greeting Logic
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour >= 5 && hour < 12) return lang === 'hi' ? 'शुभ प्रभात' : 'Good Morning';
-    if (hour >= 12 && hour < 17) return lang === 'hi' ? 'शुभ दोपहर' : 'Good Afternoon';
-    if (hour >= 17 && hour < 21) return lang === 'hi' ? 'शुभ संध्या' : 'Good Evening';
-    return lang === 'hi' ? 'शुभ रात्रि' : 'Good Night';
-  };
-
-  const navTo = (path) => { haptic(); navigate(path); };
-
-  // 📡 Offline Detection
-  useEffect(() => {
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
-  // 🔄 Fetch Data (Updated for Streak)
-  useEffect(() => {
-      const fetchData = async () => {
-          const savedHistory = JSON.parse(localStorage.getItem('safebite_history') || '[]');
-          setHistory(savedHistory);
-          setCompareItem(localStorage.getItem('safebite_compare_item'));
-
-          try {
-              const userRes = await api.get(`/api/user/me`);
-              const data = userRes.data.data;
-              
-              const log = data?.dailyLog?.find(l => l.date === today());
-              
-              setEatenToday(log?.products || []);
-              setStreak(data?.currentStreak || 0); // ✅ Set Streak
-
-              const alertRes = await api.get(`/api/alerts`);
-              setAlerts(alertRes.data.data);
-          } catch (e) { console.error("Error fetching home data:", e); }
-      };
-      fetchData();
-  }, []);
-
-  // The family may have changed since the scan, so the answer is asked again
-  const openHistory = async (item) => {
-      haptic();
-      try {
-          const { data } = await api.get(`/api/products/barcode/${item.barcode}`, { timeout: 10000 });
-          navigate('/result', { state: { product: data.data, alternatives: data.alternatives, barcode: item.barcode } });
-      } catch {
-          navigate('/result', { state: { product: item.fullData, barcode: item.barcode, saved: true } });
-      }
-  };
-
-  const clearHistory = () => {
-      if(confirm(lang === 'hi' ? 'इतिहास मिटाएं?' : 'Clear History?')) {
-          localStorage.removeItem('safebite_history');
-          setHistory([]);
-          haptic();
-      }
-  };
-
-  const toLimit = eatenToday.filter(p => ['LIMIT', 'AVOID'].includes(p.verdict)).length;
-
-  if (loading) return <SplashScreen />;
-
-  return (
-    // 🌑 HYPER COMPACT DARK CONTAINER
-    <div className="w-full flex flex-col items-center justify-center p-2 relative pt-16 pb-2 min-h-full">
-      <TopBar currentLang={lang} toggleLang={toggleLang} />
-
-      {/* 📡 OFFLINE INDICATOR */}
-      {isOffline && (
-        <div className="fixed top-20 left-0 w-full z-40 px-4 pointer-events-none">
-          <div className="bg-yellow-500/10 backdrop-blur-md border border-yellow-500/20 text-yellow-500 text-[10px] font-bold uppercase tracking-widest py-1.5 px-4 rounded-full w-fit mx-auto flex items-center gap-2 shadow-xl">
-             <div className="w-1.5 h-1.5 rounded-full bg-yellow-500 animate-pulse" />
-             Offline Mode Active
-          </div>
-        </div>
-      )}
-
-      {/* 🔔 ALERTS */}
-      {alerts.length > 0 && (
-          <div className="fixed top-20 left-0 w-full z-30 p-2 space-y-2 pointer-events-none safe-top flex flex-col items-center">
-              {alerts.map(alert => (
-                  <div key={alert._id} className={`pointer-events-auto w-full max-w-md flex items-start gap-3 p-4 rounded-2xl shadow-2xl border-l-4 animate-slide-down backdrop-blur-xl mx-2 mt-1 ${alert.level === 'emergency' ? 'bg-red-900/80 border-red-500 text-white' : alert.level === 'warning' ? 'bg-yellow-900/60 border-yellow-500 text-yellow-100' : 'bg-blue-900/60 border-blue-500 text-blue-100'}`}>
-                      <div className="mt-1 flex-shrink-0">
-                          {alert.level === 'emergency' && <AlertTriangle size={20} className="text-red-400" />}
-                          {alert.level === 'warning' && <Bell size={20} className="text-yellow-400" />}
-                          {alert.level === 'info' && <Info size={20} className="text-blue-400" />}
-                      </div>
-                      <div>
-                          <h4 className="font-bold text-sm uppercase tracking-wide leading-tight">{alert.title}</h4>
-                          <p className="text-xs opacity-80 mt-1 leading-snug font-medium">{alert.message}</p>
-                      </div>
-                  </div>
-              ))}
-          </div>
-      )}
-
-      {/* 🔥 STREAK & SCORE HUD (Hyper Compact Grid) */}
-      <div className="w-full max-w-md grid grid-cols-2 gap-1.5 mb-2">
-          
-          {/* What was eaten today */}
-          <button onClick={() => navTo('/dashboard')} className="bg-white/5 p-3 rounded-xl border border-white/5 text-left">
-              <Activity size={16} className="text-brand-green" />
-              <p className="text-xs text-gray-300 mt-1">{lang === 'hi' ? 'आज खाया' : 'Eaten today'}</p>
-              <p className="text-xl font-black text-white">{eatenToday.length}</p>
-              {toLimit > 0 && <p className="text-xs font-bold text-yellow-400">{lang === 'hi' ? `${toLimit} कम खाने वाली` : `${toLimit} to have less of`}</p>}
-          </button>
-
-          {/* 🔥 Daily Streak Badge (Hyper Compact) */}
-          <div className={`bg-white/5 backdrop-blur-xl p-2 rounded-xl shadow-lg border border-white/5 flex flex-col justify-between group hover:bg-white/10 transition-colors ${streak === 0 ? 'opacity-80' : ''}`}>
-              <div className="flex justify-between items-start">
-                  <div className={`p-1.5 rounded-lg ${streak > 0 ? 'bg-orange-500/20 text-orange-400' : 'bg-gray-700/30 text-gray-500'}`}>
-                      <Flame size={14} fill={streak > 0 ? "currentColor" : "none"} />
-                  </div>
-                  {streak > 0 && (
-                      <span className="text-[7px] font-black px-1 py-0.5 rounded-sm uppercase bg-orange-500/20 text-orange-400">
-                          Active
-                      </span>
-                  )}
-              </div>
-              <div className="mt-1">
-                  <p className="text-[8px] text-gray-500 font-bold uppercase tracking-widest">{lang === 'hi' ? 'लगातार' : "Streak"}</p>
-                  <p className={`text-xl font-black ${streak > 0 ? 'text-orange-400' : 'text-gray-500'}`}>{streak}</p>
-              </div>
-          </div>
-
-      </div>
-
-      <div className="text-center mb-2">
-        <h1 className="text-xl font-black text-white tracking-tighter">
-            {getGreeting()}, <span className="text-brand-green">Healthy {userName}</span>
-        </h1>
-      </div>
-
-      {/* 🕒 HISTORY (Hyper Compact) */}
-      {history.length > 0 && (
-          <div className="w-full max-w-md mb-3 animate-fade-in-up">
-              <div className="flex justify-between items-center mb-1.5 px-1">
-                  <h3 className="text-[9px] font-bold text-gray-600 uppercase tracking-widest">Recent</h3>
-                  <button onClick={clearHistory} className="text-[8px] text-red-500/50 font-bold">Clear</button>
-              </div>
-              <div className="flex gap-3 overflow-x-auto pb-2 px-1 scrollbar-hide snap-x">
-                  {history.map((item, idx) => (
-                      <div key={idx} onClick={() => openHistory(item)} className="snap-start flex-shrink-0 w-16 flex flex-col items-center gap-1.5 cursor-pointer group">
-                          <div className={`w-14 h-14 rounded-xl overflow-hidden border-2 ${getVerdict(item.status).panel}`}>
-                              <ProductImage product={item} className="w-full h-full object-cover" />
-                          </div>
-                          <p className="text-[9px] font-bold text-gray-500 truncate w-full text-center leading-tight group-hover:text-white transition-colors">
-                              {item.name ? item.name.split(' ')[0] : 'Unknown'}
-                          </p>
-                      </div>
-                  ))}
-              </div>
-          </div>
-      )}
-
-      {/* 🔘 ACTION BUTTONS (Hyper Compact) */}
-      <div className="w-full max-w-md space-y-1.5 px-1">
-        <button onClick={() => navTo('/scan')} 
-                className="w-full bg-brand-green text-black font-black py-3 px-4 rounded-xl shadow-lg flex items-center justify-between active:scale-95 transition-all">
-          <div className="flex items-center gap-3">
-              <Scan size={18} />
-              <span className="text-sm tracking-tight">{lang === 'hi' ? 'स्कैन करें' : 'Scan Food'}</span>
-          </div>
-          <ArrowRight size={14} />
-        </button>
-
-        <button onClick={() => navTo('/library')} 
-                className="w-full bg-white/5 text-white font-bold py-2.5 px-4 rounded-xl border border-white/5 flex items-center justify-between active:scale-95 transition-all">
-          <div className="flex items-center gap-3">
-              <Search size={16} className="text-gray-400" />
-              <span className="text-xs tracking-tight text-gray-300">{lang === 'hi' ? 'सामग्री गाइड' : 'Ingredient guide'}</span>
-          </div>
-          <ArrowRight size={12} className="text-gray-600" />
-        </button>
-      </div>
-      
-      {/* ⚖️ FLOATING COMPARE INDICATOR */}
-      {compareItem && (
-        <div className="fixed bottom-32 left-5 z-50 animate-bounce-slow">
-            <div className="bg-indigo-600 text-white pl-4 pr-2 py-2 rounded-full shadow-2xl flex items-center gap-3 border border-white/20 backdrop-blur-xl">
-                <span className="text-[10px] font-black uppercase tracking-widest">Compare Active</span>
-                <button 
-                    onClick={() => { 
-                        localStorage.removeItem('safebite_compare_item'); 
-                        setCompareItem(null); 
-                        haptic(); 
-                    }}
-                    className="bg-black/20 p-1.5 rounded-full hover:bg-black/40 transition-colors"
-                >
-                    <X size={14} />
-                </button>
-            </div>
-        </div>
-      )}
-
-      {/* 📥 PWA INSTALL */}
-      {deferredPrompt && (
-        <button onClick={handleInstallClick} className="fixed bottom-28 right-5 z-50 bg-[#1DBF73] text-black px-6 py-3.5 rounded-full shadow-[0_0_20px_rgba(29,191,115,0.5)] flex items-center gap-2 animate-bounce font-black border border-white/20 safe-bottom">
-          <Download size={20} /> Install App
-        </button>
-      )}
-
-      {/* 💡 DYNAMIC HEALTH INSIGHT CARD */}
-      <div className="w-full max-w-md mt-4 px-1">
-          <div className="relative group cursor-pointer overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#121212] to-[#0A0A0A] border border-white/5 p-5 shadow-2xl transition-all duration-500 hover:border-brand-green/30">
-              {/* Decorative Glow */}
-              <div className="absolute -top-12 -right-12 w-32 h-32 bg-brand-green/5 blur-[50px] group-hover:bg-brand-green/10 transition-all duration-500"></div>
-              
-              <div className="relative z-10">
-                  <div className="flex items-center gap-2 mb-3">
-                      <div className="p-2 bg-brand-green/10 rounded-xl text-brand-green">
-                          {dailyCard?.type === 'did_you_know' ? <Lightbulb size={16} /> : <AlertTriangle size={16} />}
-                      </div>
-                      <span className="text-[10px] font-black text-gray-500 uppercase tracking-[0.2em]">
-                          {dailyCard?.type === 'did_you_know' ? (lang === 'hi' ? 'क्या आप जानते हैं?' : 'Did You Know?') : (lang === 'hi' ? 'स्वास्थ्य अलर्ट' : 'Health Alert')}
-                      </span>
-                  </div>
-
-                  <h2 className="text-lg font-black text-white leading-tight mb-2 group-hover:text-brand-green transition-colors">
-                      {dailyCard?.title || (lang === 'hi' ? 'हेल्दीबाइट गाइड' : 'HealthyBite Guide')}
-                  </h2>
-
-                  <div className="space-y-3">
-                      {dailyCard?.poisonName && (
-                          <div className="flex items-start gap-2.5">
-                              <div className="w-1.5 h-1.5 rounded-full bg-brand-green mt-1.5"></div>
-                              <p className="text-xs text-gray-400 leading-relaxed italic">
-                                  <span className="text-gray-300 font-bold mr-1">{lang === 'hi' ? 'विषय:' : 'Topic:'}</span> 
-                                  {dailyCard.poisonName}
-                              </p>
-                          </div>
-                      )}
-                      
-                      <p className="text-[11px] text-gray-500 leading-relaxed font-medium">
-                          {dailyCard?.tip || (lang === 'hi' ? 'हमेशा फूड लेबल की जांच करें और सुरक्षित रहें।' : 'Always check food labels and stay safe.')}
-                      </p>
-                  </div>
-
-                  <div className="mt-4 pt-4 border-t border-white/5 flex justify-between items-center">
-                      <span className="text-[8px] font-bold text-gray-600 uppercase tracking-widest">
-                          {lang === 'hi' ? 'दैनिक जानकारी' : 'Daily Insight'}
-                      </span>
-                      <div className="flex gap-1">
-                          <div className="w-1 h-1 rounded-full bg-brand-green"></div>
-                          <div className="w-1 h-1 rounded-full bg-gray-700"></div>
-                          <div className="w-1 h-1 rounded-full bg-gray-700"></div>
-                      </div>
-                  </div>
-              </div>
-          </div>
-      </div>
-
-      {/* FOOTER */}
-      <div className="mt-10 flex flex-col items-center gap-4 pb-8">
-          <div className="flex items-center gap-6">
-              <button onClick={() => navTo('/privacy-policy')} className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 hover:text-[#1DBF73] transition-colors uppercase tracking-widest group">
-                <Shield size={12} className="group-hover:text-[#1DBF73] transition-colors" /> Privacy
-              </button>
-              <div className="w-1 h-1 bg-gray-700 rounded-full"></div>
-              <button onClick={() => navTo('/terms')} className="text-xs font-bold text-gray-400">{lang === 'hi' ? 'शर्तें' : 'Terms'}</button>
-              <div className="w-1 h-1 bg-gray-700 rounded-full"></div>
-              <button onClick={() => navTo('/about')} className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 hover:text-[#1DBF73] transition-colors uppercase tracking-widest group">
-                <Info size={12} className="group-hover:text-[#1DBF73] transition-colors" /> {lang === 'hi' ? 'हम कैसे जांचते हैं' : 'How we check'}
-              </button>
-          </div>
-          <p className="text-[10px] font-bold tracking-[0.2em] text-gray-800 uppercase opacity-50">
-            HealthyBite v2.0 • Made in India 🇮🇳
-          </p>
-      </div>
-
-    </div>
-  );
-};
+const SPLASH = 'hb_splash_shown';
 
 function App() {
-  const location = useLocation();
-  const isScanPage = location.pathname === '/scan';
+    const location = useLocation();
+    const isScanPage = location.pathname === '/scan';
+    const [splash, setSplash] = useState(() => location.pathname === '/' && !sessionStorage.getItem(SPLASH));
+    const [message, setMessage] = useState(null);
 
-  // Every page starts at the top, not where the last one was scrolled to
-  const scroller = useRef(null);
-  useLayoutEffect(() => { scroller.current.scrollTop = 0; }, [location.key]);
+    useEffect(() => {
+        const timer = setTimeout(() => { setSplash(false); sessionStorage.setItem(SPLASH, 'true'); }, 700);
+        return () => clearTimeout(timer);
+    }, []);
 
-  return (
-    <div className="fixed inset-0 bg-[#0A0A0A] text-sans overflow-hidden flex flex-col">
-        <div ref={scroller} className={`flex-1 w-full overflow-y-auto overflow-x-hidden ${isScanPage ? '' : 'pb-36'}`}>
-            <ErrorBoundary key={location.pathname}>
-            <Suspense fallback={
-                <div className="fixed inset-0 bg-[#0A0A0A] flex flex-col items-center justify-center z-50">
-                    <div className="w-12 h-12 border-2 border-brand-green border-t-transparent rounded-full animate-spin mb-4"></div>
-                    <p className="text-[10px] text-gray-500 font-black uppercase tracking-[0.3em] animate-pulse">Initializing Component...</p>
+    // A notification that arrives while the app is open
+    useEffect(() => (notificationsOn() ? listenForMessages(({ notification }) => setMessage(notification)) : undefined), []);
+
+    // Every page starts at the top, not where the last one was scrolled to
+    const scroller = useRef(null);
+    useLayoutEffect(() => { scroller.current.scrollTop = 0; }, [location.key]);
+
+    return (
+        <div className="fixed inset-0 bg-[#0A0A0A] overflow-hidden flex flex-col">
+            {splash && <SplashScreen />}
+            {message && (
+                <div role="alert" className="fixed top-3 left-3 right-3 z-[90] max-w-md mx-auto flex gap-3 bg-[#1b1b1b] border border-white/20 rounded-2xl p-4 shadow-2xl">
+                    <div className="flex-1"><p className="font-bold text-white text-sm">{message.title}</p><p className="text-sm text-gray-200">{message.body}</p></div>
+                    <button onClick={() => setMessage(null)} aria-label={t('Close', 'बंद करें')} className="p-1 text-gray-300"><X size={18} /></button>
                 </div>
-            }>
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/scan" element={<Scanner />} />
-                  <Route path="/result" element={<Result />} />
-                  <Route path="/profile" element={<Family />} />
-                  <Route path="/library" element={<IngredientGuide />} />
-                  <Route path="/admin" element={<AdminPanel />} />
-                  <Route path="/privacy-policy" element={<Legal page="privacy" />} />
-                  <Route path="/label" element={<LabelPage />} />
-                  <Route path="/terms" element={<Legal page="terms" />} />
-                  <Route path="/about" element={<About />} /> 
-                  <Route path="/compare" element={<Compare />} /> 
-                  <Route path="/dashboard" element={<Dashboard />} /> 
-                </Routes>
-            </Suspense>
-            </ErrorBoundary>
+            )}
+            <div ref={scroller} className={`flex-1 w-full overflow-y-auto overflow-x-hidden ${isScanPage ? '' : 'pb-24'}`}>
+                <ErrorBoundary key={location.pathname}>
+                    <Suspense fallback={<p className="text-sm text-gray-300 text-center pt-40">{t('Loading...', 'लोड हो रहा है...')}</p>}>
+                        <Routes>
+                            <Route path="/" element={<Home />} />
+                            <Route path="/scan" element={<Scanner />} />
+                            <Route path="/result" element={<Result />} />
+                            <Route path="/label" element={<LabelPage />} />
+                            <Route path="/stock" element={<Stock />} />
+                            <Route path="/profile" element={<Family />} />
+                            <Route path="/dashboard" element={<Dashboard />} />
+                            <Route path="/compare" element={<Compare />} />
+                            <Route path="/library" element={<IngredientGuide />} />
+                            <Route path="/about" element={<About />} />
+                            <Route path="/privacy-policy" element={<Legal page="privacy" />} />
+                            <Route path="/terms" element={<Legal page="terms" />} />
+                            <Route path="/admin" element={<AdminPanel />} />
+                            <Route path="*" element={<Home />} />
+                        </Routes>
+                    </Suspense>
+                </ErrorBoundary>
+            </div>
+            {!isScanPage && <BottomNav />}
         </div>
-        {!isScanPage && <BottomNav />}
-    </div>
-  );
+    );
 }
 
 export default App;

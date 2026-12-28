@@ -3,6 +3,7 @@ const User = require('../models/userModel');
 const Review = require('../models/Review');
 const Report = require('../models/Report');
 const Label = require('../models/Label');
+const StockItem = require('../models/StockItem');
 const { toPublicPerson, MAX_FAMILY } = require('./people');
 
 class FamilyFull extends Error {}
@@ -40,16 +41,18 @@ const mergeInto = async (account, guest, device) => {
     const labelled = await Label.distinct('barcode', { user: account._id });
     await Label.deleteMany({ user: guest._id, barcode: { $in: labelled } });
     await Label.updateMany({ user: guest._id }, { user: account._id });
+    await StockItem.updateMany({ user: guest._id }, { user: account._id });
     await Device.updateOne({ _id: device._id }, { user: account._id });
     await User.deleteOne({ _id: guest._id });
 };
 
 const exportAccount = async (user) => {
-    const [devices, reviews, reports, labels] = await Promise.all([
+    const [devices, reviews, reports, labels, stock] = await Promise.all([
         Device.find({ user: user._id }).select('createdAt fcmToken').lean(),
         Review.find(ownedBy(user)).select('-_id barcode userName healthRating tasteRating comment date').lean(),
         Report.find(ownedBy(user)).select('-_id barcode productName issueType description status createdAt').lean(),
-        Label.find({ user: user._id }).select('-_id barcode name brand ingredientsText nutrition isDrink createdAt').lean()
+        Label.find({ user: user._id }).select('-_id barcode name brand ingredientsText nutrition isDrink createdAt').lean(),
+        StockItem.find({ user: user._id }).select('-_id name barcode expiresOn createdAt').lean()
     ]);
     return {
         app: 'HealthyBite',
@@ -66,6 +69,7 @@ const exportAccount = async (user) => {
         reviews,
         reports,
         productsYouAdded: labels,
+        atHome: stock,
         devices: devices.map(d => ({ addedAt: d.createdAt, notifications: Boolean(d.fcmToken) }))
     };
 };
@@ -75,7 +79,7 @@ const deleteAccount = async (user, auth) => {
     if (user.firebaseUid) {
         await auth.deleteUser(user.firebaseUid).catch(err => { if (err.code !== 'auth/user-not-found') throw err; });
     }
-    await Promise.all([Review.deleteMany(ownedBy(user)), Report.deleteMany(ownedBy(user)), Label.deleteMany({ user: user._id })]);
+    await Promise.all([Review.deleteMany(ownedBy(user)), Report.deleteMany(ownedBy(user)), Label.deleteMany({ user: user._id }), StockItem.deleteMany({ user: user._id })]);
     await User.deleteOne({ _id: user._id });
     await Device.deleteMany({ user: user._id });
 };
