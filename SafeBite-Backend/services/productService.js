@@ -30,18 +30,19 @@ const fetchFromOpenFoodFacts = async (barcode) => {
     }
 };
 
-const save = (barcode, facts, source) => {
-    const { status } = evaluate(facts);
-    return Product.findOneAndUpdate(
-        { barcode },
-        { ...facts, source, dataVersion: DATA_VERSION, checkedAt: new Date(), analysis: { status, engineVersion: ENGINE_VERSION } },
-        { upsert: true, returnDocument: 'after', runValidators: true }
-    );
-};
+const toRecord = (facts, source, checkedAt = new Date()) => ({
+    ...facts, source, partial: false, dataVersion: DATA_VERSION, checkedAt, analysis: { status: evaluate(facts).status, engineVersion: ENGINE_VERSION }
+});
+
+const save = (barcode, facts, source) => Product.findOneAndUpdate(
+    { barcode },
+    toRecord(facts, source),
+    { upsert: true, returnDocument: 'after', runValidators: true }
+);
 
 const findProduct = async (barcode) => {
     const saved = await Product.findOne({ barcode });
-    const isCurrent = saved?.dataVersion === DATA_VERSION
+    const isCurrent = saved?.dataVersion === DATA_VERSION && !saved.partial
         && (saved.source === 'manual' || Date.now() - saved.checkedAt < REFRESH_AFTER_MS);
     if (isCurrent) return saved;
 
@@ -55,6 +56,7 @@ const findProduct = async (barcode) => {
 
     if (facts && (facts.ingredientsText || !saved)) return save(barcode, facts, 'openfoodfacts');
     if (!saved) return null;
+    if (!facts && saved.partial) return saved; // still incomplete, and says so
     // Known only to us, or our copy has more detail: keep it
     const { name, brand, image, ingredientsText } = toEvaluable(saved);
     return save(barcode, { ...facts, name, brand, image, ingredientsText }, 'manual');
@@ -80,8 +82,12 @@ const present = (product, people = []) => {
     };
 };
 
-// Better options must be OK for the whole family, not just in general
+const MAX_BETTER = 3;
+
+// Better options must be OK for the whole family, not just in general.
+// Imported products are completed first, because their missing allergen tags could hide an allergy.
 const findAlternatives = async (product, people) => {
+    const isGood = (p) => present(p, people).status === 'OK';
     const narrowFirst = [...(product.categoryTags || [])].reverse().slice(0, 3);
     for (const tag of narrowFirst) {
         const candidates = await Product.find({
@@ -89,11 +95,13 @@ const findAlternatives = async (product, people) => {
             'analysis.status': 'OK',
             'analysis.engineVersion': ENGINE_VERSION,
             barcode: { $ne: product.barcode }
-        }).limit(30).lean();
-        const good = candidates.map(c => present(c, people)).filter(c => c.status === 'OK').slice(0, 3);
-        if (good.length > 0) return good;
+        }).sort({ partial: 1 }).limit(30).lean();
+        const likely = candidates.filter(c => isGood({ ...c, partial: false })).slice(0, MAX_BETTER);
+        const complete = await Promise.all(likely.map(c => (c.partial ? findProduct(c.barcode).catch(() => null) : c)));
+        const good = complete.filter(c => c && !c.partial && isGood(c));
+        if (good.length > 0) return good.map(c => present(c, people));
     }
     return [];
 };
 
-module.exports = { findProduct, findAlternatives, present, save, toEvaluable, LookupUnavailable };
+module.exports = { findProduct, findAlternatives, present, save, toRecord, toEvaluable, LookupUnavailable };

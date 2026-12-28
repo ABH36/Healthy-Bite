@@ -1,0 +1,117 @@
+const fs = require('fs');
+const zlib = require('zlib');
+const readline = require('readline');
+const { pipeline } = require('stream');
+const axios = require('axios');
+const Product = require('../models/productModel');
+const { fromOpenFoodFacts } = require('../engine/fromOpenFoodFacts');
+const { parseIngredients, isReadable } = require('../engine/parse');
+const { toRecord } = require('./productService');
+
+// Open Food Facts asks for this nightly file, not its search, when an app needs many products
+const EXPORT_URL = 'https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz';
+const BATCH = 500;
+const BARCODE = /^[0-9]{8,14}$/;
+const NUTRIMENTS = ['energy-kcal_100g', 'fat_100g', 'saturated-fat_100g', 'carbohydrates_100g', 'sugars_100g', 'salt_100g'];
+const NEEDED = ['code', 'product_name', 'quantity', 'brands', 'image_url', 'ingredients_text', 'allergens', 'traces_tags', 'labels_tags', 'categories_tags', 'countries_tags', ...NUTRIMENTS];
+
+const list = (value) => (value ? value.split(',') : []);
+
+// The same shape as an answer of the Open Food Facts product API
+const toApiShape = (row) => ({
+    code: row.code,
+    product_name: row.product_name,
+    quantity: row.quantity,
+    brands: row.brands,
+    image_url: row.image_url,
+    ingredients_text: row.ingredients_text,
+    allergens_tags: list(row.allergens),
+    traces_tags: list(row.traces_tags),
+    labels_tags: list(row.labels_tags),
+    categories_tags: list(row.categories_tags),
+    nutriments: Object.fromEntries(NUTRIMENTS.filter(key => row[key] !== '').map(key => [key, row[key]]))
+});
+
+// Reads the world file as it arrives and keeps only products sold in India, one per line.
+// The first line is the time of the export. The file appears only when everything has arrived.
+const download = async (file, { log = console.log } = {}) => {
+    const { data, headers } = await axios.get(EXPORT_URL, {
+        responseType: 'stream', timeout: 60000, headers: { 'User-Agent': 'HealthyBite/2.0' }
+    });
+    let failure;
+    const text = pipeline(data, zlib.createGunzip(), (err) => { failure = err; });
+    const part = `${file}.part`;
+    const out = fs.createWriteStream(part);
+    out.write(`${JSON.stringify({ savedAt: new Date(headers['last-modified'] || Date.now()) })}\n`);
+
+    let columns;
+    let total = 0;
+    let kept = 0;
+    try {
+        // Only \n ends a row: names can contain other line separators
+        for await (const line of readline.createInterface({ input: text, crlfDelay: Infinity })) {
+            const cells = line.split('\t');
+            if (!columns) {
+                columns = cells;
+                const missing = NEEDED.filter(name => !columns.includes(name));
+                if (missing.length > 0) throw new Error(`The export changed. Missing: ${missing.join(', ')}`);
+                continue;
+            }
+            if (++total % 500000 === 0) log(`${total} products read, ${kept} from India`);
+            if (cells.length !== columns.length) continue;
+            const row = Object.fromEntries(NEEDED.map(name => [name, cells[columns.indexOf(name)]]));
+            if (!list(row.countries_tags).includes('en:india')) continue;
+            kept++;
+            out.write(`${JSON.stringify(toApiShape(row))}\n`);
+        }
+    } finally {
+        await new Promise(resolve => out.end(resolve));
+    }
+    if (failure) throw failure;
+    if (kept === 0) throw new Error('No products from India found.');
+    fs.renameSync(part, file);
+    log(`${total} products read, ${kept} from India`);
+};
+
+// Adds the downloaded products as partial ones. Only an older partial copy is ever replaced:
+// anything that was scanned or corrected by hand is more complete than this.
+// Products without a readable English ingredient list are left out: a scan asks for those live,
+// and the live answer can contain a translation.
+const load = async (file, { dryRun = false } = {}) => {
+    const result = { added: 0, updated: 0, kept: 0, skipped: 0 };
+    const seen = new Set();
+    let records = new Map();
+
+    const flush = async () => {
+        const existing = await Product.find({ barcode: { $in: [...records.keys()] } }).select('barcode partial checkedAt').lean();
+        for (const { barcode, partial, checkedAt } of existing) {
+            if (partial && checkedAt < records.get(barcode).checkedAt) result.updated++;
+            else { records.delete(barcode); result.kept++; }
+        }
+        result.added += records.size - existing.filter(p => records.has(p.barcode)).length;
+        if (!dryRun && records.size > 0) {
+            await Product.bulkWrite([...records].map(([barcode, record]) => ({
+                updateOne: { filter: { barcode }, update: { $set: record }, upsert: true }
+            })), { ordered: false });
+        }
+        records = new Map();
+    };
+
+    let checkedAt;
+    for await (const line of readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity })) {
+        const raw = JSON.parse(line);
+        if (!checkedAt) { checkedAt = new Date(raw.savedAt); continue; }
+        const facts = fromOpenFoodFacts(raw);
+        if (!BARCODE.test(raw.code) || seen.has(raw.code) || !raw.product_name || !isReadable(parseIngredients(facts.ingredientsText).main)) {
+            result.skipped++;
+            continue;
+        }
+        seen.add(raw.code);
+        records.set(raw.code, { ...toRecord(facts, 'openfoodfacts', checkedAt), partial: true });
+        if (records.size === BATCH) await flush();
+    }
+    await flush();
+    return result;
+};
+
+module.exports = { download, load, toApiShape };

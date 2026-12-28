@@ -97,6 +97,7 @@ const evaluate = (product, profile = null) => {
         else if (result === 'traces') add('avoid', 'allergen-traces', text(`May contain traces of ${name}`, `${rule.hi} के अंश हो सकते हैं`), text('The pack warns about this allergen.', 'पैकेट पर इसकी चेतावनी है।'), FSSAI_LABEL);
         else if (!hasList) add('check', 'allergen-no-list', text(`We cannot check ${name}`, `${rule.hi} की जांच नहीं हो सकी`), text('We do not have a readable ingredient list. Please read the pack.', 'हमारे पास सामग्री की साफ़ सूची नहीं है। कृपया पैकेट पढ़ें।'));
         else if (result === 'unclear') add('check', 'allergen-unclear', text(`${name}: not clear`, `${rule.hi}: साफ़ नहीं है`), text(`"${by}" can come from it. Please check the pack.`, `"${by}" इससे बना हो सकता है। कृपया पैकेट देखें।`));
+        else if (product.partial) add('check', 'allergen-partial', text(`${name}: not confirmed`, `${rule.hi}: पक्का नहीं`), text('It is not in the listed ingredients, but our allergy data for this product is incomplete. Please read the pack.', 'लिखी गई सामग्री में नहीं है, पर इस प्रोडक्ट की एलर्जी की जानकारी अधूरी है। कृपया पैकेट पढ़ें।'));
         else add('good', 'allergen-clear', text(`No ${name} in the listed ingredients`, `सूची में ${rule.hi} नहीं मिला`), text('Recipes change. Always check the pack.', 'रेसिपी बदल सकती है। हमेशा पैकेट देखें।'));
     }
 

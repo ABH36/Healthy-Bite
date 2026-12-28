@@ -24,6 +24,8 @@ const productSchema = new mongoose.Schema({
     nonFood: { type: Boolean, default: false },
 
     source: { type: String, enum: ['openfoodfacts', 'manual'] },
+    // From the bulk export, which lacks most allergen tags. The first scan completes it.
+    partial: { type: Boolean, default: false },
     dataVersion: Number,
     checkedAt: Date,
 
