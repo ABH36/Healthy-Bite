@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 // ✅ Using Lucide Icons to match HealthyBite Theme
 import { 
     ArrowLeft, Scan, Server, ShieldCheck, AlertTriangle, 
-    Skull, Database, FileText, Activity, Code, Zap, Heart 
+    Database, FileText, Activity, Code, Zap, Heart 
 } from 'lucide-react';
 
 const About = () => {
@@ -13,12 +13,12 @@ const About = () => {
   const flowNodes = [
       { id: 1, label: 'Scan Barcode', icon: Scan, color: 'bg-[#1DBF73]', connectTo: [2] },
       { id: 2, label: 'Fetch Ingredients', icon: Server, color: 'bg-blue-600', connectTo: [3] },
-      { id: 3, label: 'AI Risk Analysis', icon: Activity, color: 'bg-purple-600', size: 'large', connectTo: [4, 5, 6] },
-      { id: 4, label: 'Safe (Green)', icon: ShieldCheck, color: 'bg-green-500', connectTo: [7] },
-      { id: 5, label: 'Moderate (Yellow)', icon: AlertTriangle, color: 'bg-yellow-500', connectTo: [7] },
-      { id: 6, label: 'Toxic (Red)', icon: Skull, color: 'bg-red-600', connectTo: [7] },
+      { id: 3, label: 'Check against rules', icon: Activity, color: 'bg-purple-600', size: 'large', connectTo: [4, 5, 6] },
+      { id: 4, label: 'Looks OK', icon: ShieldCheck, color: 'bg-green-500', connectTo: [7] },
+      { id: 5, label: 'Have less', icon: AlertTriangle, color: 'bg-yellow-500', connectTo: [7] },
+      { id: 6, label: 'Avoid', icon: AlertTriangle, color: 'bg-red-600', connectTo: [7] },
       { id: 7, label: 'Generate Report', icon: FileText, color: 'bg-orange-500', size: 'large', connectTo: [8, 9] },
-      { id: 8, label: 'Poison Library', icon: Database, color: 'bg-cyan-600', connectTo: [10] },
+      { id: 8, label: 'Ingredient guide', icon: Database, color: 'bg-cyan-600', connectTo: [10] },
       { id: 9, label: 'User History', icon: Heart, color: 'bg-pink-600', connectTo: [10] },
       { id: 10, label: 'Eat Safe.', isLogo: true, color: 'bg-white', connectTo: [] },
   ];
@@ -38,7 +38,7 @@ const About = () => {
             >
             <ArrowLeft className="w-5 h-5" />
             </button>
-            <h2 className="text-lg font-black text-white tracking-tight">System Architecture</h2>
+            <h2 className="text-lg font-black text-white tracking-tight">How we check</h2>
         </div>
       </div>
 
@@ -50,7 +50,7 @@ const About = () => {
                 How It <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#1DBF73] to-emerald-500">Works.</span>
             </h1>
             <p className="text-gray-500 max-w-xs mx-auto text-[11px] leading-relaxed">
-                From a simple scan to a detailed health analysis. Follow the data flow.
+                From a simple scan to a clear answer, based on the label and published sources.
             </p>
         </div>
 

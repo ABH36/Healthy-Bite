@@ -62,7 +62,7 @@ export default defineConfig({
       manifest: {
         name: 'HealthyBite - Smart Food Scanner',
         short_name: 'HealthyBite',
-        description: 'Scan food for toxins and allergens instantly.',
+        description: 'Scan a pack and see if it suits you and your family.',
         theme_color: '#1DBF73',
         background_color: '#F7FDFB',
         display: 'standalone',

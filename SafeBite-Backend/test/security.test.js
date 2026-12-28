@@ -23,7 +23,7 @@ const call = async (method, path, { body, headers = {} } = {}) => {
 };
 
 const saveProfile = (headers, extra = {}) => call('PUT', '/api/user/update', {
-    headers, body: { name: 'Asha', age: 9, gender: 'Female', conditions: ['Diabetes'], allergens: ['Peanuts'], dietType: 'Jain', ...extra }
+    headers, body: { name: 'Asha', age: 9, gender: 'Female', watch: ['Sugar'], allergens: ['Peanuts'], dietType: 'Jain', ...extra }
 });
 
 before(async () => {
@@ -37,7 +37,7 @@ before(async () => {
     User = require('../models/userModel');
     Review = require('../models/Review');
     Audit = require('../models/AdminAudit');
-    await require('../models/productModel').create({ barcode: BARCODE, name: 'Noodles', category: 'Noodles', ingredients: ['Hydrolysed groundnut protein', 'Sugar'] });
+    await require('../models/productModel').create({ barcode: BARCODE, name: 'Noodles', source: 'manual', dataVersion: 2, checkedAt: new Date(), ingredientsText: 'Hydrolysed groundnut protein, Sugar', nutrition: { sugars: 1, saturates: 1, salt: 0.1 } });
     server = require('../app')().listen(0);
     await new Promise(resolve => server.once('listening', resolve));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -102,16 +102,26 @@ test('reviews do not expose device IDs and are limited to one per person', async
 
 test('a scan uses the profile of its owner and works without one', async () => {
     const me = newDevice();
-    await saveProfile(me, { conditions: [], dietType: 'No Preference' });
+    await saveProfile(me, { watch: [], dietType: 'No Preference' });
     const mine = await call('GET', `/api/products/barcode/${BARCODE}`, { headers: me });
     const guest = await call('GET', `/api/products/barcode/${BARCODE}`);
-    assert.equal(mine.data.data.analysis.status, 'RED');
+    assert.equal(mine.data.data.analysis.status, 'AVOID');
     assert.equal(guest.status, 200);
-    assert.equal(guest.data.data.analysis.healthAlert, undefined);
+    assert.ok(!guest.data.data.analysis.reasons.some(r => r.code === 'allergen'));
 });
 
 test('unknown allergies are refused, not silently dropped', async () => {
-    assert.equal((await saveProfile(newDevice(), { allergens: ['Peanuts', 'Sesame'] })).status, 400);
+    assert.equal((await saveProfile(newDevice(), { allergens: ['Peanuts', 'Kiwi'] })).status, 400);
+});
+
+test('eating something is logged with its verdict and keeps the streak', async () => {
+    const me = newDevice();
+    await saveProfile(me, { watch: [], dietType: 'No Preference' });
+    let last;
+    for (let i = 0; i < 3; i++) last = await call('POST', '/api/user/log', { headers: me, body: { barcode: BARCODE } });
+    assert.deepEqual([last.status, last.data.currentStreak, last.data.itemsToday], [200, 1, 3]);
+    const { data } = await call('GET', '/api/user/me', { headers: me });
+    assert.equal(data.data.dailyLog[0].products[0].verdict, 'AVOID');
 });
 
 test('database operators and patterns in input are harmless', async () => {

@@ -1,6 +1,5 @@
 const HealthCard = require('../models/HealthCard');
-const Product = require('../models/productModel');
-const Ingredient = require('../models/Ingredient');
+const { guide } = require('../engine/guide');
 
 // @desc    Get Today's Health Card (Auto-Rotating with Language Support)
 // @route   GET /api/content/daily-card?lang=en
@@ -20,9 +19,9 @@ const getDailyCard = async (req, res) => {
                 success: true,
                 data: {
                     title: lang === 'hi' ? "हेल्दीबाइट में स्वागत है" : "Welcome to HealthyBite",
-                    poisonName: lang === 'hi' ? "छुपी हुई चीनी" : "Hidden Sugar",
-                    damage: lang === 'hi' ? "इन्सुलिन स्पाइक्स का कारण" : "Causes Insulin Spikes",
-                    tip: lang === 'hi' ? "हमेशा 'Added Sugar' लेबल चेक करें" : "Always check labels for 'Added Sugar'",
+                    poisonName: lang === 'hi' ? "छुपी हुई चीनी" : "Hidden sugar",
+                    damage: lang === 'hi' ? "चीनी के कई नाम होते हैं" : "Sugar has many names on labels",
+                    tip: lang === 'hi' ? "पहली तीन सामग्रियां देखें। उनमें चीनी है तो वह मुख्य सामग्री है।" : "Look at the first three ingredients. If sugar is there, it is a main ingredient.",
                     type: "did_you_know",
                     image: null
                 }
@@ -36,34 +35,6 @@ const getDailyCard = async (req, res) => {
 
     } catch (error) { 
         console.error("Daily Card Error:", error);
-        res.status(500).json({ message: "Server Error" }); 
-    }
-};
-
-// @desc    Get Weekly Unsafe Food Index (Real Data)
-// @route   GET /api/content/weekly-index
-const getWeeklyIndex = async (req, res) => {
-    try {
-        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-        const unsafeList = await Product.find({ 
-            'analysis.status': 'RED',
-            updatedAt: { $gte: sevenDaysAgo } 
-        })
-        .limit(5)
-        .select('name brand image analysis.harmfulIngredients analysis.status')
-        .sort({ updatedAt: -1 });
-
-        if (unsafeList.length === 0) {
-            const fallbackList = await Product.find({ 'analysis.status': 'RED' })
-                .limit(5)
-                .select('name brand image analysis.harmfulIngredients analysis.status')
-                .sort({ createdAt: -1 });
-            return res.json({ success: true, data: fallbackList });
-        }
-
-        res.json({ success: true, data: unsafeList });
-    } catch (error) { 
-        console.error("Weekly Index Error:", error);
         res.status(500).json({ message: "Server Error" }); 
     }
 };
@@ -93,15 +64,8 @@ const createCard = async (req, res) => {
     }
 };
 
-// @desc    Get All Ingredients (For Offline Library)
+// @desc    Ingredient guide (also saved on the phone for offline use)
 // @route   GET /api/content/ingredients
-const getAllIngredients = async (req, res) => {
-    try {
-        const ingredients = await Ingredient.find().sort({ name: 1 });
-        res.json({ success: true, data: ingredients });
-    } catch (err) {
-        res.status(500).json({ message: "Error fetching ingredients" });
-    }
-};
+const getAllIngredients = (req, res) => res.json({ success: true, data: guide });
 
-module.exports = { getDailyCard, getWeeklyIndex, createCard, getAllIngredients };
+module.exports = { getDailyCard, createCard, getAllIngredients };

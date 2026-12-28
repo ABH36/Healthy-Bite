@@ -7,6 +7,9 @@ import {
 } from 'lucide-react'; 
 import { getDeviceId } from './utils/device';
 
+const EMPTY_PRODUCT = { barcode: '', name: '', brand: '', ingredients: '', isDrink: false, nutrition: { sugars: '', saturates: '', salt: '' } };
+const NUTRITION_FIELDS = { sugars: 'Sugar (g)', saturates: 'Saturated fat (g)', salt: 'Salt (g)' };
+
 const AdminPanel = () => {
     const navigate = useNavigate();
     
@@ -34,10 +37,7 @@ const AdminPanel = () => {
     });
 
     // 📦 NEW PRODUCT STATE
-    const [newProduct, setNewProduct] = useState({
-        barcode: '', name: '', brand: '', riskLevel: 'SAFE', 
-        ingredients: '', poisonScore: 0, description: ''
-    });
+    const [newProduct, setNewProduct] = useState(EMPTY_PRODUCT);
 
     // 🛡️ CONFIG
     const getConfig = (t) => ({ 
@@ -132,13 +132,10 @@ const AdminPanel = () => {
         try {
             await api.post(`/api/products`, newProduct, getConfig());
             alert(`✅ Product Added: ${newProduct.name}`);
-            setNewProduct({
-                barcode: '', name: '', brand: '', riskLevel: 'SAFE', 
-                ingredients: '', poisonScore: 0, description: ''
-            });
+            setNewProduct(EMPTY_PRODUCT);
         } catch (error) {
             console.error("Add Product Error:", error);
-            alert("Failed to add product.");
+            alert(error.response?.data?.message || "Failed to add product.");
         }
         setTimeout(() => setCooldown(false), 1000);
     };
@@ -258,12 +255,12 @@ const AdminPanel = () => {
                 {/* 📊 STATS OVERVIEW */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div className="bg-[#121212] p-5 rounded-2xl border border-white/5 hover:border-white/10 transition-colors">
-                        <p className="text-gray-500 text-[10px] font-bold uppercase tracking-widest mb-1">Total Scans</p>
+                        <p className="text-gray-500 text-[10px] font-bold uppercase tracking-widest mb-1">Products</p>
                         <p className="text-3xl font-black text-white">{stats?.totalProducts || 0}</p>
                     </div>
                     <div className="bg-[#121212] p-5 rounded-2xl border border-red-500/20 bg-red-500/5">
-                        <p className="text-red-400 text-[10px] font-bold uppercase tracking-widest mb-1">Dangerous</p>
-                        <p className="text-3xl font-black text-red-500">{stats?.dangerousProducts || 0}</p>
+                        <p className="text-red-400 text-[10px] font-bold uppercase tracking-widest mb-1">High sugar, fat or salt</p>
+                        <p className="text-3xl font-black text-red-500">{stats?.highProducts || 0}</p>
                     </div>
                     <div className="bg-[#121212] p-5 rounded-2xl border border-blue-500/20 bg-blue-500/5">
                         <p className="text-blue-400 text-[10px] font-bold uppercase tracking-widest mb-1">Active Alerts</p>
@@ -297,20 +294,17 @@ const AdminPanel = () => {
                                     <label className="text-[10px] text-gray-500 font-bold uppercase ml-1 mb-1 block">Name</label>
                                     <input required value={newProduct.name} onChange={e=>setNewProduct({...newProduct, name: e.target.value})} className="w-full bg-black p-3.5 rounded-xl border border-white/10 focus:border-[#1DBF73] text-white outline-none transition-colors" placeholder="e.g. Coca Cola" />
                                 </div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="text-[10px] text-gray-500 font-bold uppercase ml-1 mb-1 block">Risk</label>
-                                        <select value={newProduct.riskLevel} onChange={e=>setNewProduct({...newProduct, riskLevel: e.target.value})} className="w-full bg-black p-3.5 rounded-xl border border-white/10 focus:border-[#1DBF73] text-white outline-none">
-                                            <option value="SAFE">SAFE 🟢</option>
-                                            <option value="MODERATE">MODERATE 🟡</option>
-                                            <option value="HIGH">HIGH 🔴</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="text-[10px] text-gray-500 font-bold uppercase ml-1 mb-1 block">Score (0-100)</label>
-                                        <input type="number" value={newProduct.poisonScore} onChange={e=>setNewProduct({...newProduct, poisonScore: e.target.value})} className="w-full bg-black p-3.5 rounded-xl border border-white/10 focus:border-[#1DBF73] text-white outline-none" />
-                                    </div>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {Object.entries(NUTRITION_FIELDS).map(([key, label]) => (
+                                        <label key={key} className="text-xs text-gray-300">{label}
+                                            <input type="number" min="0" max="100" step="any" value={newProduct.nutrition[key]} onChange={e => setNewProduct({ ...newProduct, nutrition: { ...newProduct.nutrition, [key]: e.target.value } })} className="mt-1 w-full bg-black p-3 rounded-xl border border-white/10 text-white" />
+                                        </label>
+                                    ))}
                                 </div>
+                                <p className="text-xs text-gray-400">Per 100 g or 100 ml. Leave empty if the pack does not say.</p>
+                                <label className="flex items-center gap-2 text-sm text-gray-300">
+                                    <input type="checkbox" checked={newProduct.isDrink} onChange={e => setNewProduct({ ...newProduct, isDrink: e.target.checked })} /> This is a drink
+                                </label>
                                 <div>
                                     <label className="text-[10px] text-gray-500 font-bold uppercase ml-1 mb-1 block">Ingredients</label>
                                     <textarea value={newProduct.ingredients} onChange={e=>setNewProduct({...newProduct, ingredients: e.target.value})} className="w-full bg-black p-3.5 rounded-xl border border-white/10 focus:border-[#1DBF73] text-white outline-none h-24 resize-none" placeholder="Sugar, Water..." />
@@ -435,7 +429,7 @@ const AdminPanel = () => {
                                     className="w-full bg-black border border-white/10 p-4 rounded-2xl text-white focus:border-purple-500 outline-none transition-colors" 
                                 />
                                 <div className="flex gap-4">
-                                    <input type="text" placeholder="Poison (e.g. Palm Oil)" required 
+                                    <input type="text" placeholder="Topic (e.g. Palm oil)" required 
                                         value={card.poisonName} onChange={e=>setCard({...card, poisonName: e.target.value})} 
                                         className="flex-1 bg-black border border-white/10 p-4 rounded-2xl text-white focus:border-purple-500 outline-none transition-colors" 
                                     />
@@ -449,11 +443,11 @@ const AdminPanel = () => {
                                         <option value="hi">Hindi</option>
                                     </select>
                                 </div>
-                                <input type="text" placeholder="Damage (e.g. Blocks Arteries)" required 
+                                <input type="text" placeholder="Short fact (with a source you trust)" required 
                                     value={card.damage} onChange={e=>setCard({...card, damage: e.target.value})} 
                                     className="w-full bg-black border border-white/10 p-4 rounded-2xl text-white focus:border-purple-500 outline-none transition-colors" 
                                 />
-                                <textarea placeholder="Pro Tip (e.g. Eat Ghee instead)" required 
+                                <textarea placeholder="Tip" required 
                                     value={card.tip} onChange={e=>setCard({...card, tip: e.target.value})} 
                                     className="w-full bg-black border border-white/10 p-4 rounded-2xl text-white h-28 focus:border-purple-500 outline-none resize-none transition-colors" 
                                 />

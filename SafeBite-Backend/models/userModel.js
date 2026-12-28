@@ -17,7 +17,8 @@ const userSchema = new mongoose.Schema({
         age: { type: Number },
         gender: { type: String },
         dietType: { type: String, default: 'No Preference' }, // Added from previous step
-        conditions: [String],
+        watch: [String], // nutrients the user wants to limit
+        conditions: [String], // old profiles only; read by watchList() and cleared on the next save
         allergens: [String]
     },
 
@@ -28,10 +29,9 @@ const userSchema = new mongoose.Schema({
         products: [{
             barcode: String,
             name: String,
-            riskScore: Number,
+            verdict: String, // AVOID, LIMIT, OK or UNKNOWN; missing on old entries
             time: { type: Date, default: Date.now }
-        }],
-        totalPoisonScore: { type: Number, default: 0 }
+        }]
     }]
 }, {
     timestamps: true

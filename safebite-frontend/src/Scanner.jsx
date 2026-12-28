@@ -54,7 +54,8 @@ const Scanner = () => {
                     // Network error (offline, timeout)
                     setError({ type: 'network', msg: 'No internet connection. Check your network and try again.' });
                 } else if (err.response.status === 404) {
-                    setError({ type: 'notfound', msg: 'Product not found in database. Try manual entry or scan another product.' });
+                    navigate('/result', { state: { barcode: decodedText } });
+                    return;
                 } else if (err.response.status === 429) {
                     setError({ type: 'server', msg: 'Too many requests. Please wait a moment before scanning again.' });
                 } else {
@@ -113,7 +114,9 @@ const Scanner = () => {
             if (!err.response) {
                 setError({ type: 'network', msg: 'No internet connection. Check your network and try again.' });
             } else if (err.response.status === 404) {
-                setError({ type: 'notfound', msg: `Barcode "${manualCode}" not found. Please check the number and try again.` });
+                navigate('/result', { state: { barcode: manualCode } });
+            } else if (err.response.status === 400) {
+                setError({ type: 'notfound', msg: 'A barcode has 8 to 14 digits. Please check the number.' });
             } else {
                 setError({ type: 'server', msg: 'Server error. Please try again.' });
             }

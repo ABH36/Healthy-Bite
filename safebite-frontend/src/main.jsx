@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { clearSavedVerdicts } from './utils/device';
 import ErrorBoundary from './ErrorBoundary';
 import './index.css';
 
@@ -25,6 +26,12 @@ window.addEventListener('touchend', e => {
 
 // Older versions cached private profiles and verdicts here. Remove them from users' phones.
 window.caches?.delete('safebite-api-cache').catch(() => {});
+
+// Verdicts saved by older versions used the old, wrong rules
+if (localStorage.getItem('hb_rules_version') !== '2') {
+    clearSavedVerdicts();
+    localStorage.setItem('hb_rules_version', '2');
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

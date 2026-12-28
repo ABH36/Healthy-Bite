@@ -1,167 +1,73 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck, ShieldAlert, AlertTriangle, Baby, Skull, Zap, Info, Heart } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { getLanguage } from './utils/lang';
+import { getVerdict, NUTRIENTS, LEVELS } from './utils/verdict';
+import ProductImage from './ProductImage';
 
-const getStatusColor = (status) => {
-    if (status === 'RED') return 'text-red-500';
-    if (status === 'YELLOW') return 'text-yellow-500';
-    if (status === 'GREEN') return 'text-[#1DBF73]';
-    return 'text-gray-400';
+// Best first. "Unknown" is never recommended.
+const RANK = { OK: 0, LIMIT: 1, AVOID: 2 };
+
+const pickBetter = (a, b) => {
+    const [ra, rb] = [a, b].map(p => RANK[p.analysis.status]);
+    if (ra === undefined || rb === undefined) return null;
+    if (ra !== rb) return ra < rb ? a : b;
+    const highs = p => p.analysis.nutrients.filter(n => n.level === 'high').length;
+    if (highs(a) === highs(b) || ra === RANK.AVOID) return null;
+    return highs(a) < highs(b) ? a : b;
 };
-
-const getStatusBg = (status) => {
-    if (status === 'RED') return 'bg-red-500/10 border-red-500/20';
-    if (status === 'YELLOW') return 'bg-yellow-500/10 border-yellow-500/20';
-    if (status === 'GREEN') return 'bg-[#1DBF73]/10 border-[#1DBF73]/20';
-    return 'bg-gray-500/10 border-gray-500/20';
-};
-
-const ComparisonRow = ({ label, val1, val2, isStatus = false }) => (
-    <div className="mb-8 px-4">
-        <p className="text-[10px] text-gray-500 font-bold uppercase tracking-[0.2em] text-center mb-3">{label}</p>
-        <div className="grid grid-cols-2 gap-4">
-            <div className={`p-4 rounded-2xl border flex flex-col items-center text-center ${isStatus ? getStatusBg(val1) : 'bg-white/5 border-white/10'}`}>
-                {isStatus ? (
-                    <span className={`font-black text-lg ${getStatusColor(val1)}`}>{val1}</span>
-                ) : (
-                    <span className="text-white font-bold text-sm">{val1}</span>
-                )}
-            </div>
-            <div className={`p-4 rounded-2xl border flex flex-col items-center text-center ${isStatus ? getStatusBg(val2) : 'bg-white/5 border-white/10'}`}>
-                {isStatus ? (
-                    <span className={`font-black text-lg ${getStatusColor(val2)}`}>{val2}</span>
-                ) : (
-                    <span className="text-white font-bold text-sm">{val2}</span>
-                )}
-            </div>
-        </div>
-    </div>
-);
 
 const Compare = () => {
-    const location = useLocation();
+    const second = useLocation().state?.product;
     const navigate = useNavigate();
+    const lang = getLanguage();
+    const t = (en, hi) => (lang === 'hi' ? hi : en);
+    const [first] = useState(() => JSON.parse(localStorage.getItem('safebite_compare_item') || 'null'));
 
-    const product1 = JSON.parse(localStorage.getItem('safebite_compare_item') || 'null');
-    const product2 = location.state?.product || null;
+    useEffect(() => { if (!first || !second) navigate('/', { replace: true }); }, [first, second, navigate]);
+    if (!first || !second) return null;
 
-
-    useEffect(() => {
-        if (!product1 || !product2) {
-            navigate('/');
-        }
-    }, [product1, product2, navigate]);
-
-    if (!product1 || !product2) return null;
+    const items = [first, second];
+    const better = pickBetter(first, second);
 
     return (
-        <div className="fixed inset-0 bg-[#0A0A0A] flex flex-col overflow-y-auto safe-top pb-20">
-            {/* Header */}
-            <div className="p-4 flex items-center justify-between sticky top-0 z-50 bg-[#0A0A0A]/80 backdrop-blur-xl border-b border-white/5">
-                <button onClick={() => navigate(-1)} className="bg-white/5 border border-white/10 p-2.5 rounded-full text-white">
-                    <ArrowLeft size={20} />
+        <div className="min-h-full bg-[#0A0A0A] pb-10 max-w-md mx-auto">
+            <div className="p-3 flex items-center gap-2">
+                <button onClick={() => navigate(-1)} aria-label={t('Back', 'वापस')} className="p-3 text-white"><ArrowLeft size={22} /></button>
+                <h1 className="text-lg font-black text-white">{t('Compare', 'तुलना')}</h1>
+            </div>
+
+            <p className="mx-3 mb-4 p-4 rounded-2xl bg-white/5 border border-white/10 text-center text-white font-bold">
+                {better ? `${t('Better for you', 'आपके लिए बेहतर')}: ${better.name}` : t('No clear winner. Look at the details.', 'कोई साफ़ विजेता नहीं। नीचे देखें।')}
+            </p>
+
+            <div className="grid grid-cols-2 gap-3 px-3">
+                {items.map((p, i) => {
+                    const verdict = getVerdict(p.analysis.status);
+                    return (
+                        <div key={i} className="bg-[#121212] rounded-2xl p-3 border border-white/5 min-w-0">
+                            <ProductImage product={p} className="w-full aspect-square object-cover rounded-xl bg-white/5" />
+                            <p className="text-sm font-bold text-white mt-2 line-clamp-2">{p.name}</p>
+                            <p className={`text-lg font-black mt-2 ${verdict.text}`}>{verdict[lang]}</p>
+                            {p.analysis.nutrients.map(n => (
+                                <p key={n.key} className="text-sm text-gray-300 flex justify-between gap-2 mt-1">
+                                    <span>{NUTRIENTS[n.key][lang]}</span>
+                                    <span className={`font-bold ${LEVELS[n.level].text}`}>{LEVELS[n.level][lang]}</span>
+                                </p>
+                            ))}
+                            <ul className="mt-3 space-y-1">
+                                {p.analysis.reasons.filter(r => ['avoid', 'check'].includes(r.level)).map((r, k) => <li key={k} className="text-xs text-gray-300">{r.title[lang]}</li>)}
+                            </ul>
+                        </div>
+                    );
+                })}
+            </div>
+
+            <div className="p-3 mt-3">
+                <button onClick={() => { localStorage.removeItem('safebite_compare_item'); navigate('/'); }} className="w-full bg-white text-black font-bold py-4 rounded-2xl">
+                    {t('Done', 'हो गया')}
                 </button>
-                <h1 className="text-white font-black uppercase tracking-widest text-[10px]">Product Comparison</h1>
-                <div className="w-10"></div>
             </div>
-
-            {/* Product Images & Names */}
-            <div className="grid grid-cols-2 gap-3 p-4 mt-2">
-                <div className="flex flex-col items-center">
-                    <div className="w-full aspect-square bg-white/5 rounded-2xl border border-white/10 overflow-hidden mb-2">
-                        <img 
-                            src={product1.image || "/product_placeholder.png"} 
-                            alt="" 
-                            className="w-full h-full object-cover grayscale" 
-                            onError={(e) => { e.target.src = "/product_placeholder.png"; }}
-                        />
-                    </div>
-                    <h2 className="text-white font-black text-xs text-center leading-tight truncate w-full px-2">{product1.name}</h2>
-                    <p className="text-gray-500 text-[9px] font-bold uppercase mt-1">{product1.brand}</p>
-                </div>
-                <div className="flex flex-col items-center">
-                    <div className="w-full aspect-square bg-white/5 rounded-2xl border border-white/10 overflow-hidden mb-2">
-                        <img 
-                            src={product2.image || "/product_placeholder.png"} 
-                            alt="" 
-                            className="w-full h-full object-cover grayscale" 
-                            onError={(e) => { e.target.src = "/product_placeholder.png"; }}
-                        />
-                    </div>
-                    <h2 className="text-white font-black text-xs text-center leading-tight truncate w-full px-2">{product2.name}</h2>
-                    <p className="text-gray-500 text-[9px] font-bold uppercase mt-1">{product2.brand}</p>
-                </div>
-            </div>
-
-            {/* Winner Badge */}
-            {/* Winner Badge (Personalized) */}
-            <div className="px-4 my-4">
-                <div className="bg-brand-green/10 border border-brand-green/20 p-3 rounded-2xl flex items-center justify-center gap-3">
-                    <Heart className="text-brand-green" size={20} fill="#1DBF7333" />
-                    <div className="text-center">
-                        <p className="text-brand-green font-black text-[9px] uppercase tracking-widest">Personalized Recommendation</p>
-                        <p className="text-white font-bold text-xs mt-0.5">
-                            {(() => {
-                                const score1 = product1.analysis.totalRiskScore || 0;
-                                const score2 = product2.analysis.totalRiskScore || 0;
-                                // Simple logic: product with lower score is better for you
-                                return score1 <= score2 ? product1.name : product2.name;
-                            })()}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            {/* Comparison Details */}
-            <ComparisonRow label="Safety Status" val1={product1.analysis.status} val2={product2.analysis.status} isStatus={true} />
-            
-            <div className="mb-8 px-4">
-                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-[0.2em] text-center mb-3">Harmful Additives</p>
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-white/5 border border-white/10 p-4 rounded-2xl flex flex-col items-center">
-                        <span className="text-2xl font-black text-white">{product1.analysis.harmfulIngredients.length}</span>
-                        <span className="text-[10px] text-gray-500 font-bold uppercase mt-1">Found</span>
-                    </div>
-                    <div className="bg-white/5 border border-white/10 p-4 rounded-2xl flex flex-col items-center">
-                        <span className="text-2xl font-black text-white">{product2.analysis.harmfulIngredients.length}</span>
-                        <span className="text-[10px] text-gray-500 font-bold uppercase mt-1">Found</span>
-                    </div>
-                </div>
-            </div>
-
-            <ComparisonRow 
-                label="Child Safe" 
-                val1={product1.analysis.isChildSafe ? "✅ Yes" : "❌ No"} 
-                val2={product2.analysis.isChildSafe ? "✅ Yes" : "❌ No"} 
-            />
-
-            {/* Toxicity Alert */}
-            <div className="grid grid-cols-2 gap-4 px-4 mb-10">
-                <div className="space-y-2">
-                    {product1.analysis.harmfulIngredients.slice(0, 3).map((ing, i) => (
-                        <div key={i} className="bg-red-500/5 border border-red-500/10 p-2 rounded-lg text-[10px] text-red-300 font-medium text-center truncate">
-                            {ing.name}
-                        </div>
-                    ))}
-                </div>
-                <div className="space-y-2">
-                    {product2.analysis.harmfulIngredients.slice(0, 3).map((ing, i) => (
-                        <div key={i} className="bg-red-500/5 border border-red-500/10 p-2 rounded-lg text-[10px] text-red-300 font-medium text-center truncate">
-                            {ing.name}
-                        </div>
-                    ))}
-                </div>
-            </div>
-
-            <button 
-                onClick={() => {
-                    localStorage.removeItem('safebite_compare_item');
-                    navigate('/');
-                }}
-                className="mx-6 bg-white text-black font-black py-4 rounded-2xl shadow-xl active:scale-95 transition-all"
-            >
-                DONE COMPARING
-            </button>
         </div>
     );
 };

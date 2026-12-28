@@ -12,7 +12,7 @@ const HealthProfile = () => {
         age: '', 
         gender: 'Male',
         dietType: 'No Preference', // ✅ Added: Needed for Non-Veg Logic
-        conditions: [],
+        watch: [],
         allergens: []
     });
     const [loading, setLoading] = useState(true);
@@ -21,8 +21,8 @@ const HealthProfile = () => {
     // ✅ NEW: Secret Tap Counter for Admin
     const [secretTaps, setSecretTaps] = useState(0);
 
-    const conditionsList = ['Diabetes', 'Hypertension', 'Heart Disease', 'Kidney Issue', 'High Cholesterol'];
-    const allergensList = ['Peanuts', 'Dairy', 'Gluten', 'Soy', 'Shellfish'];
+    const watchOptions = ['Sugar', 'Salt', 'Saturated fat', 'Phosphate and potassium additives'];
+    const allergensList = ['Peanuts', 'Tree Nuts', 'Dairy', 'Gluten', 'Soy', 'Eggs', 'Fish', 'Shellfish', 'Sesame', 'Mustard', 'Sulphites'];
 
     // 1. Fetch Existing Profile
     useEffect(() => {
@@ -35,7 +35,7 @@ const HealthProfile = () => {
                     age: data.healthProfile?.age || '',
                     gender: data.healthProfile?.gender || 'Male',
                     dietType: data.healthProfile?.dietType || 'No Preference', // ✅ Load Diet Preference
-                    conditions: data.healthProfile?.conditions || [],
+                    watch: data.healthProfile?.watch || [],
                     allergens: data.healthProfile?.allergens || []
                 });
             } catch (error) {
@@ -178,7 +178,8 @@ const HealthProfile = () => {
                                     className="w-full p-2.5 bg-black border border-white/10 rounded-xl text-white text-sm outline-none appearance-none"
                                 >
                                     <option className="bg-[#121212] text-white" value="No Preference">No Preference</option>
-                                    <option className="bg-[#121212] text-white" value="Vegetarian">Pure Vegetarian</option>
+                                    <option className="bg-[#121212] text-white" value="Vegetarian">Vegetarian (no egg)</option>
+                                    <option className="bg-[#121212] text-white" value="Eggetarian">Vegetarian + egg</option>
                                     <option className="bg-[#121212] text-white" value="Jain">Jain</option>
                                     <option className="bg-[#121212] text-white" value="Vegan">Vegan</option>
                                 </select>
@@ -194,11 +195,11 @@ const HealthProfile = () => {
                         <div className="bg-red-500/10 p-1.5 rounded-lg">
                             <Activity size={16} />
                         </div>
-                        <h2 className="text-base tracking-tight">Conditions</h2>
+                        <h2 className="text-base tracking-tight">What do you want to limit?</h2>
                     </div>
                     <div className="space-y-2">
-                        {conditionsList.map(item => {
-                            const isSelected = formData.conditions.includes(item);
+                        {watchOptions.map(item => {
+                            const isSelected = formData.watch.includes(item);
                             return (
                                 <label key={item} 
                                     className={`flex items-center gap-3 p-2.5 border rounded-xl cursor-pointer transition-all ${
@@ -215,10 +216,10 @@ const HealthProfile = () => {
                                     <input 
                                         type="checkbox"
                                         checked={isSelected}
-                                        onChange={() => toggleSelection('conditions', item)}
+                                        onChange={() => toggleSelection('watch', item)}
                                         className="hidden"
                                     />
-                                    <span className={`text-xs font-bold ${isSelected ? 'text-white' : 'text-gray-500'}`}>{item}</span>
+                                    <span className={`text-xs font-bold ${isSelected ? 'text-white' : 'text-gray-200'}`}>{item}</span>
                                 </label>
                             );
                         })}
@@ -244,7 +245,7 @@ const HealthProfile = () => {
                                     className={`px-3.5 py-2 rounded-lg text-[11px] font-black uppercase transition-all border ${
                                         isSelected 
                                         ? 'bg-orange-500/20 text-orange-400 border-orange-500/30' 
-                                        : 'bg-black/40 text-gray-600 border-white/5'
+                                        : 'bg-black/40 text-gray-200 border-white/20'
                                     }`}
                                 >
                                     {item}

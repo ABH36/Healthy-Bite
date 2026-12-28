@@ -1,10 +1,7 @@
 const Product = require('../models/productModel');
-const { calculateRisk } = require('../utils/riskEngine');
+const { toEvaluable } = require('../services/productService');
+const { evaluate, watchList, ALLERGENS, DIETS, WATCH } = require('../engine/evaluate');
 
-
-const CONDITIONS = ['Diabetes', 'Hypertension', 'Heart Disease', 'Kidney Issue', 'High Cholesterol'];
-const ALLERGENS = ['Peanuts', 'Dairy', 'Gluten', 'Soy', 'Shellfish'];
-const DIETS = ['No Preference', 'Vegetarian', 'Jain', 'Vegan'];
 const GENDERS = ['Male', 'Female', 'Other'];
 
 // Only these fields ever leave the server
@@ -12,7 +9,13 @@ const toPublicProfile = (user) => ({
     name: user.name,
     currentStreak: user.currentStreak,
     bestStreak: user.bestStreak,
-    healthProfile: user.healthProfile,
+    healthProfile: {
+        age: user.healthProfile?.age,
+        gender: user.healthProfile?.gender,
+        dietType: user.healthProfile?.dietType || 'No Preference',
+        allergens: user.healthProfile?.allergens || [],
+        watch: watchList(user.healthProfile)
+    },
     dailyLog: user.dailyLog
 });
 
@@ -23,7 +26,7 @@ const getUserProfile = (req, res) => {
 
 // 2. UPDATE PROFILE
 const updateProfile = async (req, res) => {
-    const { name, age, gender, conditions = [], allergens = [], dietType = 'No Preference' } = req.body || {};
+    const { name, age, gender, watch = [], allergens = [], dietType = 'No Preference' } = req.body || {};
 
     const hasAge = age !== undefined && age !== null && age !== 0;
     const isListOf = (list, allowed) => Array.isArray(list) && list.every(item => allowed.includes(item));
@@ -31,7 +34,7 @@ const updateProfile = async (req, res) => {
         && (!hasAge || (Number.isInteger(age) && age > 0 && age <= 120))
         && (gender === undefined || GENDERS.includes(gender))
         && DIETS.includes(dietType)
-        && isListOf(conditions, CONDITIONS)
+        && isListOf(watch, WATCH)
         && isListOf(allergens, ALLERGENS);
     // Reject instead of silently dropping: a lost allergy would be dangerous
     if (!valid) return res.status(400).json({ message: "Please check the profile details." });
@@ -42,7 +45,7 @@ const updateProfile = async (req, res) => {
             age: hasAge ? age : undefined,
             gender,
             dietType,
-            conditions: [...new Set(conditions)],
+            watch: [...new Set(watch)],
             allergens: [...new Set(allergens)]
         };
         await req.user.save();
@@ -90,9 +93,7 @@ const logProduct = async (req, res) => {
         const product = await Product.findOne({ barcode });
         if (!product) return res.status(404).json({ message: "Product not found" });
 
-        // Calculate Risk Score (Use Dynamic Engine for accuracy)
-        const analysis = await calculateRisk(product.ingredients, user, product.category);
-        const productScore = analysis.totalRiskScore;
+        const verdict = evaluate(toEvaluable(product), user.healthProfile).status;
 
         // --- STREAK LOGIC START ---
         
@@ -141,7 +142,7 @@ const logProduct = async (req, res) => {
         let dayLog = user.dailyLog.find(d => d.date === today);
         if (!dayLog) {
             // Create new entry for today
-            user.dailyLog.push({ date: today, products: [], totalPoisonScore: 0 });
+            user.dailyLog.push({ date: today, products: [] });
             dayLog = user.dailyLog[user.dailyLog.length - 1];
         }
 
@@ -149,19 +150,9 @@ const logProduct = async (req, res) => {
         dayLog.products.push({
             barcode,
             name: product.name,
-            riskScore: productScore
+            verdict
         });
         
-        dayLog.totalPoisonScore += productScore;
-
-        // 2. POISON OVERLOAD CHECK (User Rule: >100 Score = Streak Break)
-        if (dayLog.totalPoisonScore > 100) {
-            if (user.currentStreak > 0) {
-                user.currentStreak = 0; // 💔 BROKEN!
-                isStreakBroken = true;
-            }
-        }
-
         // Update Best Streak
         if (user.currentStreak > user.bestStreak) {
             user.bestStreak = user.currentStreak;
@@ -173,7 +164,7 @@ const logProduct = async (req, res) => {
             success: true, 
             message: "Logged", 
             currentStreak: user.currentStreak,
-            totalPoisonScore: dayLog.totalPoisonScore,
+            itemsToday: dayLog.products.length,
             streakBroken: isStreakBroken 
         });
 

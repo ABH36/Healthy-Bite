@@ -10,29 +10,13 @@ const Report = require('../models/Report');
 // @route   GET /api/admin/stats
 const getDashboardStats = async (req, res) => {
     try {
-        const totalScanned = await Product.countDocuments();
-        const dangerousCount = await Product.countDocuments({ 'analysis.status': 'RED' });
-        
-        // Brand Safety Scoring (Fixed Logic)
-        const unsafeBrands = await Product.aggregate([
-            { $match: { 'analysis.status': 'RED' } },
-            { $group: { _id: "$brand", count: { $sum: 1 } } },
-            { $sort: { count: -1 } },
-            { $limit: 5 }
+        const [totalProducts, highProducts, unknownProducts, activeAlerts] = await Promise.all([
+            Product.countDocuments(),
+            Product.countDocuments({ 'analysis.status': { $in: ['LIMIT', 'AVOID'] } }),
+            Product.countDocuments({ 'analysis.status': 'UNKNOWN' }),
+            Alert.countDocuments({ expiresAt: { $gt: new Date() } })
         ]);
-
-        // Count Active Alerts (Using Alert Model)
-        const activeAlerts = await Alert.countDocuments();
-
-        res.json({
-            success: true,
-            stats: {
-                totalProducts: totalScanned,
-                dangerousProducts: dangerousCount,
-                unsafeBrands: unsafeBrands,
-                activeAlerts: activeAlerts
-            }
-        });
+        res.json({ success: true, stats: { totalProducts, highProducts, unknownProducts, activeAlerts } });
     } catch (error) { res.status(500).json({ message: "Server Error" }); }
 };
 

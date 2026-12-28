@@ -1,54 +1,38 @@
 const mongoose = require('mongoose');
 
 const productSchema = new mongoose.Schema({
-    barcode: { 
-        type: String, 
-        required: [true, 'Barcode is required'], 
-        unique: true, 
-        index: true,
+    barcode: {
+        type: String,
+        required: [true, 'Barcode is required'],
+        unique: true,
         trim: true,
         match: [/^[0-9]{8,14}$/, 'Invalid barcode format. Must be 8-14 digits.']
     },
     name: { type: String, required: true },
-    brand: { type: String, default: 'Generic' }, 
-    image: { type: String, default: "https://placehold.co/400" }, 
-    
-    description: { type: String }, 
+    brand: { type: String, default: '' },
+    image: { type: String, default: '' },
 
-    category: { type: String, index: true, default: 'Packaged Food' },
-    
-    ingredients: [String], 
+    // Facts printed on the pack. The verdict is always worked out from these, for each user.
+    ingredientsText: { type: String, default: '' },
+    allergenTags: [String],
+    traceTags: [String],
+    labelTags: [String],
+    categoryTags: { type: [String], index: true },
+    nutrition: { sugars: Number, saturates: Number, salt: Number }, // grams per 100 g or 100 ml
+    isDrink: { type: Boolean, default: false },
+    isWater: { type: Boolean, default: false },
+    nonFood: { type: Boolean, default: false },
 
-    analysis: {
-        status: { 
-            type: String, 
-            enum: ['GREEN', 'YELLOW', 'RED', 'SAFE', 'MODERATE', 'HIGH'], 
-            default: 'SAFE' 
-        },
-        
-        totalRiskScore: { type: Number, default: 0 },
-        
-        harmfulIngredients: [{
-            name: String,
-            riskCategory: String,
-            description: String,
-            riskLevel: { type: Number, default: 0 } // ✅ ADDED: Taaki individual ingredient ka score bhi save rahe
-        }],
-        
-        // ✅ UI Flags
-        isChildSafe: { type: Boolean, default: true },
-        isEdible: { type: Boolean, default: true }, 
-        isVegetarian: { type: Boolean, default: true },
+    source: { type: String, enum: ['openfoodfacts', 'manual'] },
+    dataVersion: Number,
+    checkedAt: Date,
 
-        cachedAt: { type: Date, default: Date.now }
-    }
-}, {
-    timestamps: true
-});
+    // Verdict without a user profile. Used only to search for better options and for statistics.
+    analysis: { status: String, engineVersion: Number },
 
-// ✅ ADDED: Compound Index for Alternatives Query (Category + Status + Score)
-// Handles frequent searches like: find better alternatives in same category
-productSchema.index({ category: 1, 'analysis.status': 1, 'analysis.totalRiskScore': 1 });
+    ingredients: [String] // products saved before Phase 1
+}, { timestamps: true });
 
+productSchema.index({ 'analysis.status': 1, categoryTags: 1 });
 
 module.exports = mongoose.model('Product', productSchema);

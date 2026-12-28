@@ -3,6 +3,9 @@ import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import api from './utils/api';
 import { Scan, Search, Activity, Bell, AlertTriangle, Info, Download, Trash2, Clock, Shield, Flame, X, ArrowRight, Lightbulb } from 'lucide-react';
 import { getLanguage, setLanguage } from './utils/lang';
+import { today } from './utils/days';
+import { getVerdict } from './utils/verdict';
+import ProductImage from './ProductImage';
 
 // Import Static Components
 import BottomNav from './BottomNav';
@@ -13,7 +16,7 @@ import SplashScreen from './SplashScreen';
 const Scanner = lazy(() => import('./Scanner'));
 const Result = lazy(() => import('./Result'));
 const HealthProfile = lazy(() => import('./HealthProfile'));
-const PoisonLibrary = lazy(() => import('./PoisonLibrary'));
+const IngredientGuide = lazy(() => import('./IngredientGuide'));
 const AdminPanel = lazy(() => import('./AdminPanel'));
 const PrivacyPolicy = lazy(() => import('./PrivacyPolicy')); 
 const About = lazy(() => import('./About')); 
@@ -29,7 +32,7 @@ const haptic = () => { if (navigator.vibrate) navigator.vibrate(15); };
 const Home = () => {
   const navigate = useNavigate();
   
-  const [todayScore, setTodayScore] = useState(0);
+  const [eatenToday, setEatenToday] = useState([]);
   const [streak, setStreak] = useState(0); 
   const [lang, setLang] = useState(localStorage.getItem('safebite_lang') || getLanguage() || 'en');
   const [alerts, setAlerts] = useState([]);
@@ -165,10 +168,9 @@ const Home = () => {
               const userRes = await api.get(`/api/user/me`);
               const data = userRes.data.data;
               
-              const today = new Date().toISOString().split('T')[0];
-              const log = data?.dailyLog?.find(l => l.date === today);
+              const log = data?.dailyLog?.find(l => l.date === today());
               
-              setTodayScore(log ? log.totalPoisonScore : 0);
+              setEatenToday(log?.products || []);
               setStreak(data?.currentStreak || 0); // ✅ Set Streak
 
               const alertRes = await api.get(`/api/alerts`);
@@ -190,6 +192,8 @@ const Home = () => {
           haptic();
       }
   };
+
+  const toLimit = eatenToday.filter(p => ['LIMIT', 'AVOID'].includes(p.verdict)).length;
 
   if (loading) return <SplashScreen />;
 
@@ -230,21 +234,13 @@ const Home = () => {
       {/* 🔥 STREAK & SCORE HUD (Hyper Compact Grid) */}
       <div className="w-full max-w-md grid grid-cols-2 gap-1.5 mb-2">
           
-          {/* Daily Poison Score (Hyper Compact) */}
-          <div className="bg-white/5 backdrop-blur-xl p-2 rounded-xl shadow-lg border border-white/5 flex flex-col justify-between group hover:bg-white/10 transition-colors">
-              <div className="flex justify-between items-start">
-                  <div className={`p-1.5 rounded-lg ${todayScore > 50 ? 'bg-red-500/20 text-red-400' : 'bg-brand-green/20 text-brand-green'}`}>
-                      <Activity size={14} className={todayScore > 80 ? 'animate-pulse' : ''} />
-                  </div>
-                  <span className={`text-[7px] font-black px-1 py-0.5 rounded-sm uppercase ${todayScore > 100 ? 'bg-red-500 text-black' : 'bg-white/10 text-gray-500'}`}>
-                      {todayScore > 100 ? 'FAIL' : 'LIM: 100'}
-                  </span>
-              </div>
-              <div className="mt-1">
-                  <p className="text-[8px] text-gray-500 font-bold uppercase tracking-widest">{lang === 'hi' ? 'दैनिक जहर' : "Daily Poison"}</p>
-                  <p className={`text-xl font-black ${todayScore > 100 ? 'text-red-500' : 'text-white'}`}>{todayScore}</p>
-              </div>
-          </div>
+          {/* What was eaten today */}
+          <button onClick={() => navTo('/dashboard')} className="bg-white/5 p-3 rounded-xl border border-white/5 text-left">
+              <Activity size={16} className="text-brand-green" />
+              <p className="text-xs text-gray-300 mt-1">{lang === 'hi' ? 'आज खाया' : 'Eaten today'}</p>
+              <p className="text-xl font-black text-white">{eatenToday.length}</p>
+              {toLimit > 0 && <p className="text-xs font-bold text-yellow-400">{lang === 'hi' ? `${toLimit} कम खाने वाली` : `${toLimit} to have less of`}</p>}
+          </button>
 
           {/* 🔥 Daily Streak Badge (Hyper Compact) */}
           <div className={`bg-white/5 backdrop-blur-xl p-2 rounded-xl shadow-lg border border-white/5 flex flex-col justify-between group hover:bg-white/10 transition-colors ${streak === 0 ? 'opacity-80' : ''}`}>
@@ -282,13 +278,8 @@ const Home = () => {
               <div className="flex gap-3 overflow-x-auto pb-2 px-1 scrollbar-hide snap-x">
                   {history.map((item, idx) => (
                       <div key={idx} onClick={() => openHistory(item)} className="snap-start flex-shrink-0 w-16 flex flex-col items-center gap-1.5 cursor-pointer group">
-                          <div className={`w-14 h-14 rounded-xl p-0.5 border-2 shadow-md transition-all duration-300 group-active:scale-95 group-hover:shadow-lg ${item.status === 'RED' ? 'border-red-500/50 shadow-red-900/10' : item.status === 'GREEN' ? 'border-brand-green/50 shadow-green-900/10' : 'border-yellow-500/50 shadow-yellow-900/10'}`}>
-                              <img 
-                                 src={item.image || "/product_placeholder.png"} 
-                                 className="w-full h-full object-cover rounded-[10px] grayscale group-hover:grayscale-0 transition-all" 
-                                 alt="Product" 
-                                 onError={(e) => { e.target.src = "/product_placeholder.png"; }}
-                               />
+                          <div className={`w-14 h-14 rounded-xl overflow-hidden border-2 ${getVerdict(item.status).panel}`}>
+                              <ProductImage product={item} className="w-full h-full object-cover" />
                           </div>
                           <p className="text-[9px] font-bold text-gray-500 truncate w-full text-center leading-tight group-hover:text-white transition-colors">
                               {item.name ? item.name.split(' ')[0] : 'Unknown'}
@@ -314,7 +305,7 @@ const Home = () => {
                 className="w-full bg-white/5 text-white font-bold py-2.5 px-4 rounded-xl border border-white/5 flex items-center justify-between active:scale-95 transition-all">
           <div className="flex items-center gap-3">
               <Search size={16} className="text-gray-400" />
-              <span className="text-xs tracking-tight text-gray-300">{lang === 'hi' ? 'लाइब्रेरी' : 'Poison Library'}</span>
+              <span className="text-xs tracking-tight text-gray-300">{lang === 'hi' ? 'सामग्री गाइड' : 'Ingredient guide'}</span>
           </div>
           <ArrowRight size={12} className="text-gray-600" />
         </button>
@@ -369,9 +360,9 @@ const Home = () => {
                   <div className="space-y-3">
                       {dailyCard?.poisonName && (
                           <div className="flex items-start gap-2.5">
-                              <div className="w-1.5 h-1.5 rounded-full bg-red-500 mt-1.5 animate-pulse"></div>
+                              <div className="w-1.5 h-1.5 rounded-full bg-brand-green mt-1.5"></div>
                               <p className="text-xs text-gray-400 leading-relaxed italic">
-                                  <span className="text-red-400 font-bold uppercase text-[10px] mr-1">{lang === 'hi' ? 'विष:' : 'Poison:'}</span> 
+                                  <span className="text-gray-300 font-bold mr-1">{lang === 'hi' ? 'विषय:' : 'Topic:'}</span> 
                                   {dailyCard.poisonName}
                               </p>
                           </div>
@@ -404,7 +395,7 @@ const Home = () => {
               </button>
               <div className="w-1 h-1 bg-gray-700 rounded-full"></div>
               <button onClick={() => navTo('/about')} className="flex items-center gap-1.5 text-[10px] font-bold text-gray-500 hover:text-[#1DBF73] transition-colors uppercase tracking-widest group">
-                <Info size={12} className="group-hover:text-[#1DBF73] transition-colors" /> System Arch
+                <Info size={12} className="group-hover:text-[#1DBF73] transition-colors" /> {lang === 'hi' ? 'हम कैसे जांचते हैं' : 'How we check'}
               </button>
           </div>
           <p className="text-[10px] font-bold tracking-[0.2em] text-gray-800 uppercase opacity-50">
@@ -435,7 +426,7 @@ function App() {
                   <Route path="/scan" element={<Scanner />} />
                   <Route path="/result" element={<Result />} />
                   <Route path="/profile" element={<HealthProfile />} />
-                  <Route path="/library" element={<PoisonLibrary />} />
+                  <Route path="/library" element={<IngredientGuide />} />
                   <Route path="/admin" element={<AdminPanel />} />
                   <Route path="/privacy-policy" element={<PrivacyPolicy />} />
                   <Route path="/about" element={<About />} /> 
