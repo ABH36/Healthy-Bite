@@ -106,4 +106,4 @@ const costOfError = (err, reserved) => {
     return PROVIDERS.some(p => p.wasRefused(err)) ? 0 : reserved;
 };
 
-module.exports = { readLabel, isAvailable, highestCost, costOfError, toFacts, ReadFailed };
+module.exports = { readLabel, isAvailable, highestCost, costOfError, toFacts };

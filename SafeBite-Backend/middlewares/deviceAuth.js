@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Device = require('../models/Device');
-const User = require('../models/userModel');
+const User = require('../models/User');
 const Review = require('../models/Review');
 
 const ID_FORMAT = /^[\w-]{8,64}$/;

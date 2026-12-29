@@ -1,6 +1,7 @@
 const Review = require('../models/Review');
+const { isBarcode } = require('../utils/barcode');
+const { fail } = require('../utils/fail');
 
-const BARCODE = /^[0-9]{8,14}$/;
 const isRating = (value) => Number.isInteger(value) && value >= 1 && value <= 5;
 
 // The author's identity is private: never return it
@@ -10,7 +11,7 @@ const toPublicReview = ({ _id, userName, healthRating, tasteRating, comment, dat
 // 1. GET REVIEWS FOR A PRODUCT
 exports.getProductReviews = async (req, res) => {
     const { barcode } = req.params;
-    if (!BARCODE.test(barcode)) return res.status(400).json({ message: "Invalid barcode" });
+    if (!isBarcode(barcode)) return res.status(400).json({ message: "Invalid barcode" });
 
     try {
         const [reviews, [stats]] = await Promise.all([
@@ -30,8 +31,7 @@ exports.getProductReviews = async (req, res) => {
             }
         });
     } catch (err) {
-        console.error('Reviews failed:', err.message);
-        res.status(500).json({ message: "Error fetching reviews" });
+        fail(res, 'Reviews', err);
     }
 };
 
@@ -39,7 +39,7 @@ exports.getProductReviews = async (req, res) => {
 exports.postReview = async (req, res) => {
     const { barcode, healthRating, tasteRating, comment } = req.body || {};
     const text = typeof comment === 'string' ? comment.trim() : '';
-    if (!BARCODE.test(String(barcode)) || !isRating(healthRating) || !isRating(tasteRating) || !text || text.length > 500) {
+    if (!isBarcode(String(barcode)) || !isRating(healthRating) || !isRating(tasteRating) || !text || text.length > 500) {
         return res.status(400).json({ message: "Please check the review." });
     }
 
@@ -51,7 +51,6 @@ exports.postReview = async (req, res) => {
         ).lean();
         res.json({ success: true, data: toPublicReview(review) });
     } catch (err) {
-        console.error('Review failed:', err.message);
-        res.status(500).json({ message: "Error posting review" });
+        fail(res, 'Review', err);
     }
 };

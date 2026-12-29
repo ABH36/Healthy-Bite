@@ -4,11 +4,11 @@ const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const firebase = require('../config/firebaseAdmin');
-const User = require('../models/userModel');
+const User = require('../models/User');
 const Device = require('../models/Device');
 const Review = require('../models/Review');
 const Report = require('../models/Report');
-const Product = require('../models/productModel');
+const Product = require('../models/Product');
 
 const BARCODE = '8900000000011';
 const day = (ago) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() - ago * 864e5));

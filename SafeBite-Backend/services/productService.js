@@ -1,11 +1,13 @@
 const axios = require('axios');
-const Product = require('../models/productModel');
+const openFoodFacts = require('../config/openFoodFacts');
+const { DAY_MS } = require('../utils/days');
+const Product = require('../models/Product');
 const { evaluate, ENGINE_VERSION } = require('../engine/evaluate');
 const { parseIngredients } = require('../engine/parse');
 const { fromOpenFoodFacts, FIELDS } = require('../engine/fromOpenFoodFacts');
 
 const DATA_VERSION = 2;
-const REFRESH_AFTER_MS = 30 * 24 * 60 * 60 * 1000; // recipes change
+const REFRESH_AFTER_MS = 30 * DAY_MS; // recipes change
 
 class LookupUnavailable extends Error {}
 
@@ -24,7 +26,7 @@ const fetchFromOpenFoodFacts = async (barcode) => {
         const { data } = await axios.get(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json`, {
             params: { fields: FIELDS },
             timeout: 7000,
-            headers: { 'User-Agent': `HealthyBite/2.0${process.env.OFF_CONTACT ? ` (${process.env.OFF_CONTACT})` : ''}` }
+            headers: openFoodFacts.headers()
         });
         return data.status === 1 ? fromOpenFoodFacts(data.product) : null;
     } catch (err) {

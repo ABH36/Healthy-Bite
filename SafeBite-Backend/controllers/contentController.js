@@ -1,71 +1,36 @@
 const HealthCard = require('../models/HealthCard');
 const { guide } = require('../engine/guide');
+const { DAY_MS } = require('../utils/days');
+const { fail } = require('../utils/fail');
 
-// @desc    Get Today's Health Card (Auto-Rotating with Language Support)
-// @route   GET /api/content/daily-card?lang=en
+// Shown while no card was written
+const DEFAULT_CARD = {
+    en: { title: 'Hidden sugar', tip: 'Look at the first three ingredients. If sugar is there, it is a main ingredient.' },
+    hi: { title: 'छुपी हुई चीनी', tip: 'पहली तीन सामग्रियां देखें। उनमें चीनी है तो वह मुख्य सामग्री है।' }
+};
+
+// A different card each day, in the language of the user when there is one
 const getDailyCard = async (req, res) => {
+    const language = req.query.lang === 'hi' ? 'hi' : 'en';
     try {
-        const lang = req.query.lang || 'en';
-        let query = { isActive: true, language: lang };
-        let count = await HealthCard.countDocuments(query);
-
-        if (count === 0 && lang !== 'en') {
-            query = { isActive: true, language: 'en' };
-            count = await HealthCard.countDocuments(query);
+        for (const choice of new Set([language, 'en'])) {
+            const cards = await HealthCard.find({ isActive: true, language: choice }).sort({ _id: 1 }).select('title tip').lean();
+            if (cards.length > 0) return res.json({ success: true, data: cards[Math.floor(Date.now() / DAY_MS) % cards.length] });
         }
-
-        if (count === 0) {
-            return res.json({
-                success: true,
-                data: {
-                    title: lang === 'hi' ? "हेल्दीबाइट में स्वागत है" : "Welcome to HealthyBite",
-                    poisonName: lang === 'hi' ? "छुपी हुई चीनी" : "Hidden sugar",
-                    damage: lang === 'hi' ? "चीनी के कई नाम होते हैं" : "Sugar has many names on labels",
-                    tip: lang === 'hi' ? "पहली तीन सामग्रियां देखें। उनमें चीनी है तो वह मुख्य सामग्री है।" : "Look at the first three ingredients. If sugar is there, it is a main ingredient.",
-                    type: "did_you_know",
-                    image: null
-                }
-            });
-        }
-
-        const today = new Date().getDate();
-        const index = today % count;
-        const cards = await HealthCard.find(query).skip(index).limit(1);
-        res.json({ success: true, data: cards[0] });
-
-    } catch (error) { 
-        console.error("Daily Card Error:", error);
-        res.status(500).json({ message: "Server Error" }); 
-    }
+        res.json({ success: true, data: DEFAULT_CARD[language] });
+    } catch (err) { fail(res, 'Loading the daily card', err); }
 };
 
-// @desc    Create Card (Secured)
-// @route   POST /api/content/card
 const createCard = async (req, res) => {
+    const { title, tip, language } = req.body || {};
+    const isText = (value, max) => typeof value === 'string' && value.trim() && value.length <= max;
+    if (!isText(title, 100) || !isText(tip, 500) || !['en', 'hi'].includes(language)) return res.status(400).json({ message: 'Please check the card.' });
     try {
-        const { title, poisonName, damage, tip, type, language } = req.body;
-        if (!title || !tip) {
-            return res.status(400).json({ message: "Title and Tip are required" });
-        }
-
-        const card = await HealthCard.create({ 
-            title: title.trim(), 
-            poisonName: poisonName ? poisonName.trim() : "", 
-            damage: damage ? damage.trim() : "", 
-            tip: tip.trim(), 
-            type: type || 'did_you_know',
-            language: language || 'en'
-        });
-
-        res.status(201).json({ success: true, message: "Card Created!", data: card });
-    } catch (error) { 
-        console.error("Create Card Error:", error);
-        res.status(500).json({ message: "Server Error" }); 
-    }
+        res.status(201).json({ success: true, data: await HealthCard.create({ title: title.trim(), tip: tip.trim(), language }) });
+    } catch (err) { fail(res, 'Creating a card', err); }
 };
 
-// @desc    Ingredient guide (also saved on the phone for offline use)
-// @route   GET /api/content/ingredients
+// Also saved on the phone, for use without a connection
 const getAllIngredients = (req, res) => res.json({ success: true, data: guide });
 
 module.exports = { getDailyCard, createCard, getAllIngredients };

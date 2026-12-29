@@ -1,25 +1,25 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, Suspense, lazy } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
-import Home from './Home';
-import BottomNav from './BottomNav';
-import SplashScreen from './SplashScreen';
-import ErrorBoundary from './ErrorBoundary';
-import { listenForMessages } from './firebase';
+import Home from './pages/Home';
+import BottomNav from './components/BottomNav';
+import SplashScreen from './components/SplashScreen';
+import ErrorBoundary from './components/ErrorBoundary';
+import { listenForMessages } from './utils/firebase';
 import { t } from './utils/lang';
 import { notificationsOn } from './utils/notifications';
 
-const Scanner = lazy(() => import('./Scanner'));
-const Result = lazy(() => import('./Result'));
-const LabelPage = lazy(() => import('./LabelPage'));
-const Stock = lazy(() => import('./Stock'));
-const Family = lazy(() => import('./Family'));
-const Dashboard = lazy(() => import('./Dashboard'));
-const Compare = lazy(() => import('./Compare'));
-const IngredientGuide = lazy(() => import('./IngredientGuide'));
-const About = lazy(() => import('./About'));
-const Legal = lazy(() => import('./Legal'));
-const AdminPanel = lazy(() => import('./AdminPanel'));
+const Scanner = lazy(() => import('./pages/Scanner'));
+const Result = lazy(() => import('./pages/Result'));
+const LabelPage = lazy(() => import('./pages/LabelPage'));
+const Stock = lazy(() => import('./pages/Stock'));
+const Family = lazy(() => import('./pages/Family'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Compare = lazy(() => import('./pages/Compare'));
+const IngredientGuide = lazy(() => import('./pages/IngredientGuide'));
+const About = lazy(() => import('./pages/About'));
+const Legal = lazy(() => import('./pages/Legal'));
+const AdminPanel = lazy(() => import('./admin/AdminPanel'));
 
 const SPLASH = 'hb_splash_shown';
 
@@ -42,7 +42,7 @@ function App() {
     useLayoutEffect(() => { scroller.current.scrollTop = 0; }, [location.key]);
 
     return (
-        <div className="fixed inset-0 bg-[#0A0A0A] overflow-hidden flex flex-col">
+        <div className="fixed inset-0 bg-page overflow-hidden flex flex-col">
             {splash && <SplashScreen />}
             {message && (
                 <div role="alert" className="fixed top-3 left-3 right-3 z-[90] max-w-md mx-auto flex gap-3 bg-[#1b1b1b] border border-white/20 rounded-2xl p-4 shadow-2xl">

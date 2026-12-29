@@ -8,7 +8,7 @@ const { Readable } = require('node:stream');
 const axios = require('axios');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
-const Product = require('../models/productModel');
+const Product = require('../models/Product');
 const { download, load } = require('../services/indiaImport');
 const { findProduct, findAlternatives, present } = require('../services/productService');
 

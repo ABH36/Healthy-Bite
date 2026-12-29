@@ -1,7 +1,7 @@
 import { lang, t } from './lang';
 import { today } from './days';
 
-export const daysLeft = (expiresOn) => Math.round((Date.parse(expiresOn) - Date.parse(today())) / 86400000);
+const daysLeft = (expiresOn) => Math.round((Date.parse(expiresOn) - Date.parse(today())) / 86400000);
 
 export const showDay = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 

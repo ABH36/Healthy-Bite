@@ -4,7 +4,7 @@ import { ShieldAlert, AlertTriangle, ShieldCheck, HelpCircle, Info } from 'lucid
 const VERDICTS = {
     AVOID: { en: 'Avoid', hi: 'न खाएं', icon: ShieldAlert, text: 'text-red-400', panel: 'bg-red-900/40 border-red-500/30', bar: 'bg-red-500' },
     LIMIT: { en: 'Have less', hi: 'कम खाएं', icon: AlertTriangle, text: 'text-yellow-400', panel: 'bg-yellow-900/40 border-yellow-500/30', bar: 'bg-yellow-500' },
-    OK: { en: 'Looks OK', hi: 'ठीक लगता है', icon: ShieldCheck, text: 'text-[#1DBF73]', panel: 'bg-green-900/40 border-[#1DBF73]/30', bar: 'bg-[#1DBF73]' },
+    OK: { en: 'Looks OK', hi: 'ठीक लगता है', icon: ShieldCheck, text: 'text-brand', panel: 'bg-green-900/40 border-brand/30', bar: 'bg-brand' },
     UNKNOWN: { en: 'Check the pack', hi: 'पैकेट देखें', icon: HelpCircle, text: 'text-blue-300', panel: 'bg-blue-900/40 border-blue-500/30', bar: 'bg-blue-400' }
 };
 
@@ -15,7 +15,7 @@ const REASONS = {
     check: { icon: HelpCircle, text: 'text-blue-300' },
     limit: { icon: AlertTriangle, text: 'text-yellow-400' },
     info: { icon: Info, text: 'text-gray-400' },
-    good: { icon: ShieldCheck, text: 'text-[#1DBF73]' }
+    good: { icon: ShieldCheck, text: 'text-brand' }
 };
 
 export const getReasonStyle = (level) => REASONS[level] || REASONS.info;
@@ -29,6 +29,6 @@ export const NUTRIENTS = {
 export const LEVELS = {
     high: { en: 'High', hi: 'ज़्यादा', text: 'text-red-400' },
     medium: { en: 'Medium', hi: 'मध्यम', text: 'text-yellow-400' },
-    low: { en: 'Low', hi: 'कम', text: 'text-[#1DBF73]' },
+    low: { en: 'Low', hi: 'कम', text: 'text-brand' },
     unknown: { en: 'Not known', hi: 'पता नहीं', text: 'text-gray-400' }
 };

@@ -1,5 +1,5 @@
 import { initializeAuth, inMemoryPersistence, browserPopupRedirectResolver, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
-import { getFirebaseApp } from '../firebase';
+import { getFirebaseApp } from './firebase';
 import api from './api';
 
 let auth;

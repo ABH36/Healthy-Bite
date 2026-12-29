@@ -3,8 +3,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const mongoose = require('mongoose');
 const { allowedOrigins } = require('./config/env');
-const { protectAdmin } = require('./middlewares/adminFirewall');
-const auditLogger = require('./middlewares/auditLogger');
 const { createGeneralLimiter } = require('./middlewares/ipLimiter');
 
 const createApp = () => {
@@ -39,7 +37,6 @@ const createApp = () => {
     app.use('/api/content', require('./routes/contentRoutes'));
     app.use('/api/alerts', require('./routes/alertRoutes'));
     app.use('/api/reviews', require('./routes/reviewRoutes'));
-    app.use('/api/backup', protectAdmin, auditLogger, require('./routes/backupRoutes'));
 
     app.use((req, res) => res.status(404).json({ message: 'Not found' }));
     app.use((err, req, res, next) => {

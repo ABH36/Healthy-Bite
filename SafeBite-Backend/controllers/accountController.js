@@ -1,13 +1,9 @@
 const firebase = require('../config/firebaseAdmin');
 const Device = require('../models/Device');
-const User = require('../models/userModel');
+const User = require('../models/User');
 const { mergeInto, exportAccount, deleteAccount, FamilyFull } = require('../services/accountService');
 const { recordConsent } = require('../services/people');
-
-const fail = (res, action, err) => {
-    console.error(`${action} failed:`, err.message);
-    res.status(500).json({ message: 'Server Error' });
-};
+const { fail } = require('../utils/fail');
 
 // The Google token is checked once. After that the phone's own key opens the account.
 const signIn = async (req, res) => {

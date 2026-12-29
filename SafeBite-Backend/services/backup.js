@@ -4,6 +4,7 @@ const zlib = require('zlib');
 const readline = require('readline');
 const { pipeline } = require('stream');
 const { pipeline: finish } = require('stream/promises');
+const { DAY_MS } = require('../utils/days');
 const { EJSON } = require('mongoose').mongo.BSON;
 
 const KEEP_DAYS = 30; // the privacy policy mentions this
@@ -67,7 +68,7 @@ const backup = async (db, dir, now = new Date()) => {
     fs.renameSync(part, file);
 
     // Only after a good new copy: old ones still contain people who deleted their data
-    const oldest = now.getTime() - KEEP_DAYS * 24 * 60 * 60 * 1000;
+    const oldest = now.getTime() - KEEP_DAYS * DAY_MS;
     const removed = fs.readdirSync(dir).filter(name => {
         const [, stamp] = name.match(NAME) || [];
         return stamp && Date.parse(`${stamp.replace(/T(\d+)-(\d+)-(\d+)/, 'T$1:$2:$3')}Z`) < oldest;

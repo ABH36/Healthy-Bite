@@ -1,5 +1,5 @@
 const Device = require('../models/Device');
-const User = require('../models/userModel');
+const User = require('../models/User');
 const Review = require('../models/Review');
 const Report = require('../models/Report');
 const Label = require('../models/Label');

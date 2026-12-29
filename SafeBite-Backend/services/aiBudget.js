@@ -1,8 +1,8 @@
 const AiBudget = require('../models/AiBudget');
+const { DAY_MS } = require('../utils/days');
 
 const DAILY_READS = 10;
 const DEFAULT_MONTHLY_USD = 5;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 class LimitReached extends Error {
     constructor(code) { super(code); this.code = code; }
@@ -39,4 +39,4 @@ const spentThisMonth = async (now = new Date()) => {
     return { usd: (month?.microUsd || 0) / 1e6, limitUsd: monthlyLimit() / 1e6, reads: month?.reads || 0 };
 };
 
-module.exports = { reserve, spentThisMonth, LimitReached, DAILY_READS };
+module.exports = { reserve, spentThisMonth, LimitReached };

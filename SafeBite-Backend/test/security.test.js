@@ -34,10 +34,10 @@ before(async () => {
     process.env.FRONTEND_URL = 'https://app.example';
     process.env.NODE_ENV = 'production';
     await mongoose.connect(mongo.getUri('test'));
-    User = require('../models/userModel');
+    User = require('../models/User');
     Review = require('../models/Review');
     Audit = require('../models/AdminAudit');
-    await require('../models/productModel').create({ barcode: BARCODE, name: 'Noodles', source: 'manual', dataVersion: 2, checkedAt: new Date(), ingredientsText: 'Hydrolysed groundnut protein, Sugar', nutrition: { sugars: 1, saturates: 1, salt: 0.1 } });
+    await require('../models/Product').create({ barcode: BARCODE, name: 'Noodles', source: 'manual', dataVersion: 2, checkedAt: new Date(), ingredientsText: 'Hydrolysed groundnut protein, Sugar', nutrition: { sugars: 1, saturates: 1, salt: 0.1 } });
     server = require('../app')().listen(0);
     await new Promise(resolve => server.once('listening', resolve));
     base = `http://127.0.0.1:${server.address().port}`;
@@ -142,7 +142,7 @@ test('admin routes reject missing, forged and leaked credentials', async () => {
     for (const token of forged) {
         assert.equal((await call('GET', '/api/admin/stats', { headers: { authorization: `Bearer ${token}` } })).status, 401);
     }
-    assert.equal((await call('GET', '/api/backup/list')).status, 401);
+    assert.equal((await call('GET', '/api/admin/labels')).status, 401);
     assert.equal((await call('POST', '/api/content/card', { body: {} })).status, 401);
     assert.equal(await Audit.countDocuments(), 0);
 });

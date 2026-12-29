@@ -3,15 +3,16 @@ const zlib = require('zlib');
 const readline = require('readline');
 const { pipeline } = require('stream');
 const axios = require('axios');
-const Product = require('../models/productModel');
+const Product = require('../models/Product');
 const { fromOpenFoodFacts } = require('../engine/fromOpenFoodFacts');
 const { parseIngredients, isReadable } = require('../engine/parse');
 const { toRecord } = require('./productService');
+const openFoodFacts = require('../config/openFoodFacts');
+const { isBarcode } = require('../utils/barcode');
 
 // Open Food Facts asks for this nightly file, not its search, when an app needs many products
 const EXPORT_URL = 'https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz';
 const BATCH = 500;
-const BARCODE = /^[0-9]{8,14}$/;
 const NUTRIMENTS = ['energy-kcal_100g', 'fat_100g', 'saturated-fat_100g', 'carbohydrates_100g', 'sugars_100g', 'salt_100g'];
 const NEEDED = ['code', 'product_name', 'quantity', 'brands', 'image_url', 'ingredients_text', 'allergens', 'traces_tags', 'labels_tags', 'categories_tags', 'countries_tags', ...NUTRIMENTS];
 
@@ -36,7 +37,7 @@ const toApiShape = (row) => ({
 // The first line is the time of the export. The file appears only when everything has arrived.
 const download = async (file, { log = console.log } = {}) => {
     const { data, headers } = await axios.get(EXPORT_URL, {
-        responseType: 'stream', timeout: 60000, headers: { 'User-Agent': 'HealthyBite/2.0' }
+        responseType: 'stream', timeout: 60000, headers: openFoodFacts.headers()
     });
     let failure;
     const text = pipeline(data, zlib.createGunzip(), (err) => { failure = err; });
@@ -126,7 +127,7 @@ const load = async (file, { dryRun = false, detailsFile } = {}) => {
         const extra = details.get(listed.code);
         const raw = extra ? addDetails(listed, extra) : listed;
         const facts = fromOpenFoodFacts(raw);
-        if (!BARCODE.test(raw.code) || seen.has(raw.code) || !raw.product_name || !isReadable(parseIngredients(facts.ingredientsText).main)) {
+        if (!isBarcode(raw.code) || seen.has(raw.code) || !raw.product_name || !isReadable(parseIngredients(facts.ingredientsText).main)) {
             result.skipped++;
             continue;
         }
@@ -138,4 +139,4 @@ const load = async (file, { dryRun = false, detailsFile } = {}) => {
     return result;
 };
 
-module.exports = { download, load, toApiShape };
+module.exports = { download, load };

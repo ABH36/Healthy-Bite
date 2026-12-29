@@ -217,7 +217,7 @@ test('photos of users never go to the free Gemini plan', async () => {
 
 test('missing numbers can be added, without touching our ingredients, allergens and known numbers', async () => {
     const barcode = '8900000000202';
-    await require('../models/productModel').create({ barcode, name: 'Noodles', source: 'manual', dataVersion: 2, checkedAt: new Date(), ingredientsText: 'Wheat flour, salt. May contain mustard', allergenTags: ['en:peanuts'], nutrition: { sugars: 3 } });
+    await require('../models/Product').create({ barcode, name: 'Noodles', source: 'manual', dataVersion: 2, checkedAt: new Date(), ingredientsText: 'Wheat flour, salt. May contain mustard', allergenTags: ['en:peanuts'], nutrition: { sugars: 3 } });
     const [mine, other] = [phone(), phone()];
     const scan = async (p) => (await p.call('GET', `/api/products/barcode/${barcode}`)).data.data;
     const send = (body) => mine.call('POST', '/api/labels', { barcode, ...body });

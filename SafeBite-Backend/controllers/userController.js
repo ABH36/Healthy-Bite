@@ -2,10 +2,10 @@ const { findForUser } = require('../services/labels');
 const { toEvaluable } = require('../services/productService');
 const { evaluate } = require('../engine/evaluate');
 const { MAX_FAMILY, toPublicPerson, readPerson, hasConsent, recordConsent } = require('../services/people');
-
+const { addToLog } = require('../services/foodLog');
+const { isBarcode } = require('../utils/barcode');
 const { localDay } = require('../utils/days');
-
-const KEEP_LOG_DAYS = 90; // the privacy policy promises this
+const { fail } = require('../utils/fail');
 
 // Only these fields ever leave the server
 const toPublicProfile = (user) => ({
@@ -14,6 +14,7 @@ const toPublicProfile = (user) => ({
     family: user.family.map(p => toPublicPerson(String(p._id), p.name, p.healthProfile)),
     signedIn: Boolean(user.firebaseUid),
     consentNeeded: !hasConsent(user),
+    maxFamily: MAX_FAMILY,
     currentStreak: user.currentStreak,
     bestStreak: user.bestStreak,
     dailyLog: user.dailyLog
@@ -38,10 +39,7 @@ const savePerson = (isOwner, change) => async (req, res) => {
         if (change(user, person, req.params.id) === false) return res.status(404).json({ message: 'Person not found' });
         await user.save();
         res.json({ success: true, data: toPublicProfile(user) });
-    } catch (err) {
-        console.error('Profile update failed:', err.message);
-        res.status(500).json({ message: 'Update Failed' });
-    }
+    } catch (err) { fail(res, 'Profile update', err); }
 };
 
 const updateProfile = savePerson(true, (user, person) => { Object.assign(user, person); });
@@ -65,10 +63,7 @@ const removePerson = async (req, res) => {
         existing.deleteOne();
         await req.user.save();
         res.json({ success: true, data: toPublicProfile(req.user) });
-    } catch (err) {
-        console.error('Removing a person failed:', err.message);
-        res.status(500).json({ message: 'Update Failed' });
-    }
+    } catch (err) { fail(res, 'Removing a person', err); }
 };
 
 const syncFcmToken = async (req, res) => {
@@ -81,10 +76,7 @@ const syncFcmToken = async (req, res) => {
         req.device.language = language === 'hi' ? 'hi' : 'en';
         await req.device.save();
         res.json({ success: true });
-    } catch (err) {
-        console.error('Token sync failed:', err.message);
-        res.status(500).json({ message: "Token Sync Failed" });
-    }
+    } catch (err) { fail(res, 'Token sync', err); }
 };
 
 const readTimeZone = (req) => {
@@ -92,102 +84,19 @@ const readTimeZone = (req) => {
     try { localDay(new Date(), zone); return zone; } catch { return 'Asia/Kolkata'; }
 };
 
-// 4. LOG PRODUCT (STREAK LOGIC HERE 🔥)
+// "I ate this"
 const logProduct = async (req, res) => {
-    const { user } = req;
-    const { barcode } = req.body || {};
-    if (typeof barcode !== 'string' || !/^[0-9]{8,14}$/.test(barcode)) return res.status(400).json({ message: "Barcode required" });
-
-    const userTimezone = readTimeZone(req);
-    const today = localDay(new Date(), userTimezone);
-
+    const { user, body } = req;
+    if (!isBarcode(body?.barcode)) return res.status(400).json({ message: 'Barcode required' });
     try {
-        // Fetch Product Details
-        const product = await findForUser(barcode, user);
-        if (!product) return res.status(404).json({ message: "Product not found" });
+        const product = await findForUser(body.barcode, user);
+        if (!product) return res.status(404).json({ message: 'Product not found' });
 
         const verdict = evaluate(toEvaluable(product), user.healthProfile).status;
-
-        // --- STREAK LOGIC START ---
-        
-        // 1. Check Date Gap
-        const lastDateObj = user.lastLogDate;
-        let lastDateLocal = null;
-        
-        // Convert the saved UTC Date object into the user's local timezone format (YYYY-MM-DD)
-        if (lastDateObj) {
-            lastDateLocal = localDay(lastDateObj, userTimezone);
-        }
-
-        let isStreakBroken = false;
-
-        if (lastDateLocal !== today) {
-            if (lastDateLocal) {
-                // ✅ BUG FIX: Midnight edge cases and DST safe calculation
-                const prev = new Date(lastDateLocal);
-                const curr = new Date(today);
-                
-                // Ensure strictly midnight UTC comparison
-                prev.setUTCHours(0, 0, 0, 0);
-                curr.setUTCHours(0, 0, 0, 0);
-                
-                const diffTime = curr - prev;
-                const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24)); 
-
-                if (diffDays > 1) {
-                    // Missed a day -> Reset Streak
-                    user.currentStreak = 1; // Start over today
-                    isStreakBroken = true;
-                } else {
-                    // Consecutive day -> Increment Streak
-                    user.currentStreak += 1;
-                }
-            } else {
-                // First ever scan
-                user.currentStreak = 1;
-            }
-            
-            // ✅ BUG FIX: Store actual JS Date object instead of a String
-            user.lastLogDate = new Date(); 
-        }
-
-        // --- DAILY LOG UPDATE ---
-        let dayLog = user.dailyLog.find(d => d.date === today);
-        if (!dayLog) {
-            // Create new entry for today
-            user.dailyLog.push({ date: today, products: [] });
-            dayLog = user.dailyLog[user.dailyLog.length - 1];
-        }
-
-        // Add Product to today's log
-        dayLog.products.push({
-            barcode,
-            name: product.name,
-            verdict
-        });
-        
-        const oldest = localDay(new Date(Date.now() - KEEP_LOG_DAYS * 24 * 60 * 60 * 1000), userTimezone);
-        for (const old of user.dailyLog.filter(d => d.date < oldest)) old.deleteOne();
-
-        // Update Best Streak
-        if (user.currentStreak > user.bestStreak) {
-            user.bestStreak = user.currentStreak;
-        }
-
+        const day = addToLog(user, { barcode: body.barcode, name: product.name, verdict }, readTimeZone(req));
         await user.save();
-
-        res.json({ 
-            success: true, 
-            message: "Logged", 
-            currentStreak: user.currentStreak,
-            itemsToday: dayLog.products.length,
-            streakBroken: isStreakBroken 
-        });
-
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: "Log Failed" });
-    }
+        res.json({ success: true, currentStreak: user.currentStreak, itemsToday: day.products.length });
+    } catch (err) { fail(res, 'Logging food', err); }
 };
 
 // Notifications off for this phone
@@ -196,10 +105,7 @@ const removeFcmToken = async (req, res) => {
         req.device.fcmToken = undefined;
         await req.device.save();
         res.json({ success: true });
-    } catch (err) {
-        console.error('Token removal failed:', err.message);
-        res.status(500).json({ message: 'Server Error' });
-    }
+    } catch (err) { fail(res, 'Token removal', err); }
 };
 
 module.exports = { removeFcmToken, getUserProfile, updateProfile, addPerson, updatePerson, removePerson, syncFcmToken, logProduct };

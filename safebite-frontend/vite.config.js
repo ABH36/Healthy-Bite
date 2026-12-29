@@ -11,8 +11,6 @@ export default defineConfig({
         // 🔒 Offline Fallback
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
-        globIgnores: ['logo.png'], // the same picture as the app icon
-        
         // 🔒 API & Asset Caching strategy
         runtimeCaching: [
           {

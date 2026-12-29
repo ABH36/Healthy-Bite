@@ -1,4 +1,4 @@
-const { AGE_GROUPS } = require('../models/userModel');
+const { AGE_GROUPS } = require('../models/User');
 const { watchList, ALLERGENS, DIETS, WATCH } = require('../engine/evaluate');
 
 const CONSENT_VERSION = 1; // raise it when the privacy policy changes in a way people must agree to again

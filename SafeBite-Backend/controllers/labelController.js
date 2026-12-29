@@ -5,8 +5,9 @@ const { findForUser } = require('../services/labels');
 const { findProduct, findAlternatives, present, toEvaluable } = require('../services/productService');
 const { peopleOf } = require('../services/people');
 const { parseIngredients, isReadable } = require('../engine/parse');
+const { isBarcode } = require('../utils/barcode');
+const { fail } = require('../utils/fail');
 
-const BARCODE = /^[0-9]{8,14}$/;
 const MAX_IMAGES = 3;
 const MAX_IMAGE_CHARS = 2_000_000; // about 1.5 MB per photo
 const MAX_LABELS = 200; // per account
@@ -45,7 +46,7 @@ const amount = (value) => (value === null || value === undefined || value === ''
 
 // For a pack whose ingredients we know, the user only adds the numbers. The rest is ours, word for word.
 const withKnownText = async (body) => {
-    if (body?.ingredients !== undefined || typeof body?.barcode !== 'string' || !BARCODE.test(body.barcode)) return body;
+    if (body?.ingredients !== undefined || !isBarcode(body?.barcode)) return body;
     const known = await findProduct(body.barcode);
     if (!known) return body;
     const { name, brand, ingredientsText, isDrink } = toEvaluable(known);
@@ -61,7 +62,7 @@ const saveLabel = async (req, res) => {
     const { barcode, name, brand = '', ingredients, nutrition, isDrink } = body || {};
     const isText = (value, max) => typeof value === 'string' && value.length <= max;
     const amounts = { sugars: amount(nutrition?.sugars), saturates: amount(nutrition?.saturates), salt: amount(nutrition?.salt) };
-    const valid = typeof barcode === 'string' && BARCODE.test(barcode)
+    const valid = isBarcode(barcode)
         && isText(name, 200) && name.trim() && isText(brand, 100) && isText(ingredients, 6000)
         && Object.values(amounts).every(v => v === null || (v >= 0 && v <= 100));
     if (!valid) return res.status(400).json({ code: 'BAD_LABEL', message: 'Please check the details.' });
@@ -81,8 +82,7 @@ const saveLabel = async (req, res) => {
         const data = present(product, people);
         res.json({ success: true, data, alternatives: data.status === 'OK' ? [] : await findAlternatives(product, people) });
     } catch (err) {
-        console.error('Saving a label failed:', err.message);
-        res.status(500).json({ message: 'Server Error' });
+        fail(res, 'Saving a label', err);
     }
 };
 
@@ -91,7 +91,7 @@ const getPending = async (req, res) => {
     try {
         const [data, ai] = await Promise.all([Label.find({ status: 'pending' }).sort({ createdAt: 1 }).limit(100).select('-user').lean(), budget.spentThisMonth()]);
         res.json({ success: true, data, ai: { ...ai, available: reader.isAvailable() } });
-    } catch { res.status(500).json({ message: 'Server Error' }); }
+    } catch (err) { fail(res, 'Loading labels', err); }
 };
 
 const reject = async (req, res) => {

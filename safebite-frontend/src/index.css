@@ -1,122 +1,21 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* 🌟 GLOBAL VARIABLES (Based on your new Premium Logo) */
-:root {
-  --brand-green: #1DBF73;
-  --brand-dark: #0A0A0A;
-  --brand-surface: #121212;
+@layer base {
+  body {
+    @apply m-0 bg-page font-sans text-gray-100 antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
-/* 📱 PHONE SAFE AREAS */
-.safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
-}
-.safe-top {
-  padding-top: env(safe-area-inset-top);
-}
+@layer utilities {
+  /* Keeps clear of the notch and the gesture bar */
+  .safe-top { padding-top: env(safe-area-inset-top); }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 
-/* 🌑 PREMIUM DARK BASE */
-body {
-  margin: 0;
-  font-family: 'Inter', sans-serif; /* Clean, Expensive Tech Look */
-  background-color: var(--brand-dark);
-  color: #f3f4f6;
-  -webkit-font-smoothing: antialiased; /* Makes text sharper */
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-tap-highlight-color: transparent;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-/* ✨ PREMIUM SELECTION (Text Highlight matches Logo) */
-::selection {
-  background-color: rgba(29, 191, 115, 0.3); /* Brand Green transparent */
-  color: #ffffff;
-}
-
-/* 📜 CUSTOM SCROLLBAR (Sleek & Dark) */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: #333;
-  border-radius: 10px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #1DBF73; /* Glows green on hover */
-}
-
-/* Utility to hide scrollbar but keep functionality */
-.scrollbar-hide::-webkit-scrollbar {
-    display: none;
-}
-.scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-}
-
-/* Smooth scrolling */
-html {
-  scroll-behavior: smooth;
-}
-
-/* 🎬 PREMIUM ANIMATIONS */
-
-/* 1. Slide Down (For Alerts) */
-@keyframes slideDown {
-  from { transform: translateY(-100%); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-.animate-slide-down {
-  animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; /* Smoother easing */
-}
-
-/* 2. Fade In Up (For Content Cards) */
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(30px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.animate-fade-in-up {
-  animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* 3. Simple Fade */
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.animate-fade-in {
-  animation: fadeIn 0.4s ease-out forwards;
-}
-
-/* 4. Pulse Glow (For Scanner/Laser feel) */
-@keyframes glowPulse {
-  0% { box-shadow: 0 0 5px rgba(29, 191, 115, 0.2); }
-  50% { box-shadow: 0 0 20px rgba(29, 191, 115, 0.6); }
-  100% { box-shadow: 0 0 5px rgba(29, 191, 115, 0.2); }
-}
-.animate-glow {
-  animation: glowPulse 2s infinite;
-}
-
-/* 5. Shimmer (For Glossy Overlays) */
-@keyframes shimmer {
-  100% { transform: translateX(100%); }
-}
-
-/* 6. Bounce Slow (For Attention Grabbing) */
-@keyframes bounceSlow {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
-}
-.animate-bounce-slow {
-  animation: bounceSlow 2s infinite ease-in-out;
+  .scrollbar-hide { scrollbar-width: none; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
 }

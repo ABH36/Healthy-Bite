@@ -1,6 +1,6 @@
 import api from './api';
 import { lang } from './lang';
-import { getPushToken } from '../firebase';
+import { getPushToken } from './firebase';
 
 const SYNCED = 'hb_fcm_synced';
 const OFF = 'hb_push_off';

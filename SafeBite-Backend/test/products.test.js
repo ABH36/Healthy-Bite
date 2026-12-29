@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const axios = require('axios');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
-const Product = require('../models/productModel');
+const Product = require('../models/Product');
 const { findProduct, findAlternatives, present, save, LookupUnavailable } = require('../services/productService');
 
 const OLD = 'Old', CODE = '8900000000011';
