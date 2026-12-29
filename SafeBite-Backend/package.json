@@ -11,6 +11,7 @@
     "dev": "nodemon server.js",
     "test": "node --test",
     "setup:admin": "node scripts/setupAdmin.js",
+    "setup:render": "node scripts/renderSettings.js",
     "backup": "node scripts/backup.js",
     "import:india": "node scripts/importIndia.js"
   },

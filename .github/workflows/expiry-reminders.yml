@@ -1,0 +1,20 @@
+# Wakes the server once a day and lets it send the expiry reminders.
+# Needs the repository secret JOB_SECRET, the same value as on Render.
+name: Expiry reminders
+on:
+  schedule:
+    - cron: '30 2 * * *' # 08:00 in India
+  workflow_dispatch:
+permissions: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - env:
+          JOB_SECRET: ${{ secrets.JOB_SECRET }}
+        run: |
+          if [ -z "$JOB_SECRET" ]; then echo "JOB_SECRET is not set yet."; exit 0; fi
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 20 --max-time 90 \
+            -X POST -H "Authorization: Bearer $JOB_SECRET" \
+            https://healthybite-vd2t.onrender.com/api/jobs/expiry-reminders

@@ -108,3 +108,43 @@ test('a completed product is offered as a better option', async () => {
     assert.deepEqual(found.map(p => [p.barcode, p.status]), [[code, 'OK']]);
     assert.equal((await Product.findOne({ barcode: code })).partial, false);
 });
+
+test('nothing is looked up for better options in a family without allergies', async () => {
+    const code = '8900000000400';
+    fs.writeFileSync(file, [{ savedAt: new Date() }, chips(code, { ingredients_text: 'Rice, salt', categories_tags: ['en:cakes'], nutriments: { sugars_100g: '1', 'saturated-fat_100g': '0.5', salt_100g: '0.1' } })].map(p => `${JSON.stringify(p)}\n`).join(''));
+    await load(file);
+    const lookup = mock.method(axios, 'get', async () => { throw new Error('unexpected'); });
+    for (const people of [[], [{ id: 'me', name: 'A', profile: { dietType: 'Vegetarian' } }]]) {
+        assert.equal((await findAlternatives({ barcode: '1', categoryTags: ['en:cakes'] }, people)).length, 1);
+    }
+    assert.equal(lookup.mock.callCount(), 0);
+});
+
+test('after "too many requests" Open Food Facts is left alone for a while', async () => {
+    const lookup = mock.method(axios, 'get', async () => { throw Object.assign(new Error('x'), { response: { status: 429, headers: { 'retry-after': '60' } } }); });
+    await assert.rejects(findProduct('8900000000501'));
+    await assert.rejects(findProduct('8900000000502'));
+    assert.equal(lookup.mock.callCount(), 1);
+    const now = Date.now();
+    mock.method(Date, 'now', () => now + 61000);
+    await assert.rejects(findProduct('8900000000503'));
+    assert.equal(lookup.mock.callCount(), 2);
+    Date.now.mock.restore();
+});
+
+test('details complete a partial product: allergens, traces and an English text', async () => {
+    const [known, foreign] = ['8900000000608', '8900000000615'];
+    fs.writeFileSync(file, [{ savedAt: new Date() }, chips(known), chips(foreign, { ingredients_text: 'Kartoffeln, Palmöl' })].map(p => `${JSON.stringify(p)}\n`).join(''));
+    assert.equal((await load(file)).added, 1);
+    const detailsFile = path.join(dir, 'details.jsonl');
+    fs.writeFileSync(detailsFile, [
+        { code: known, allergens_tags: ['en:peanuts'], traces_tags: ['en:milk'], texts: null },
+        { code: foreign, allergens_tags: null, traces_tags: null, texts: [{ lang: 'main', text: 'Kartoffeln' }, { lang: 'en', text: 'Potatoes, palm oil, salt' }] }
+    ].map(p => `${JSON.stringify(p)}\n`).join(''));
+    const { added, updated } = await load(file, { detailsFile });
+    assert.deepEqual([added, updated], [1, 1]);
+    const lookup = mock.method(axios, 'get', async () => { throw new Error('unexpected'); });
+    const status = async (code, allergen) => present(await findProduct(code), [{ id: 'me', name: 'A', profile: { allergens: [allergen] } }]).status;
+    assert.deepEqual([await status(known, 'Peanuts'), await status(known, 'Dairy'), await status(foreign, 'Peanuts')], ['AVOID', 'AVOID', 'LIMIT']);
+    assert.equal(lookup.mock.callCount(), 0);
+});

@@ -14,8 +14,12 @@ const toEvaluable = (product) => {
     return { ...plain, ingredientsText: plain.ingredientsText || (plain.ingredients || []).join(', ') };
 };
 
+// They limit requests per address, and all our users share the address of our server
+let pausedUntil = 0;
+
 // Returns product facts, or null when Open Food Facts does not know the barcode
 const fetchFromOpenFoodFacts = async (barcode) => {
+    if (Date.now() < pausedUntil) throw new LookupUnavailable();
     try {
         const { data } = await axios.get(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json`, {
             params: { fields: FIELDS },
@@ -25,7 +29,8 @@ const fetchFromOpenFoodFacts = async (barcode) => {
         return data.status === 1 ? fromOpenFoodFacts(data.product) : null;
     } catch (err) {
         if (err.response?.status === 404) return null;
-        console.warn('Open Food Facts lookup failed:', err.code || err.response?.status || err.message);
+        if (err.response?.status === 429) pausedUntil = Date.now() + Math.min(Number(err.response.headers?.['retry-after']) || 60, 300) * 1000;
+        console.warn('Open Food Facts lookup failed:', err.response?.status || err.code || err.message);
         throw new LookupUnavailable();
     }
 };
@@ -87,6 +92,8 @@ const MAX_BETTER = 3;
 // Better options must be OK for the whole family, not just in general.
 // Imported products are completed first, because their missing allergen tags could hide an allergy.
 const findAlternatives = async (product, people) => {
+    // Without an allergy in the family the missing tags change nothing, so nothing has to be looked up
+    const hasAllergy = people.some(p => p.profile?.allergens?.length > 0);
     const isGood = (p) => present(p, people).status === 'OK';
     const narrowFirst = [...(product.categoryTags || [])].reverse().slice(0, 3);
     for (const tag of narrowFirst) {
@@ -97,8 +104,8 @@ const findAlternatives = async (product, people) => {
             barcode: { $ne: product.barcode }
         }).sort({ partial: 1 }).limit(30).lean();
         const likely = candidates.filter(c => isGood({ ...c, partial: false })).slice(0, MAX_BETTER);
-        const complete = await Promise.all(likely.map(c => (c.partial ? findProduct(c.barcode).catch(() => null) : c)));
-        const good = complete.filter(c => c && !c.partial && isGood(c));
+        const complete = await Promise.all(likely.map(c => (c.partial && hasAllergy ? findProduct(c.barcode).catch(() => null) : c)));
+        const good = complete.filter(c => c && !(c.partial && hasAllergy) && isGood(c));
         if (good.length > 0) return good.map(c => present(c, people));
     }
     return [];

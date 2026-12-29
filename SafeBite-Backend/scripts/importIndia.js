@@ -8,6 +8,7 @@ const mongoose = require('mongoose');
 const { download, load } = require('../services/indiaImport');
 
 const file = path.join(__dirname, '../data/india.jsonl');
+const detailsFile = path.join(__dirname, '../data/india-details.jsonl'); // from scripts/indiaDetails.py
 
 (async () => {
     const step = process.argv[2];
@@ -19,7 +20,8 @@ const file = path.join(__dirname, '../data/india.jsonl');
     if (step !== 'check' && step !== 'load') throw new Error('Use: download, check or load');
     if (!fs.existsSync(file)) throw new Error('Run the download first.');
     await mongoose.connect(process.env.MONGO_URI, { autoIndex: step === 'load' });
-    const { added, updated, kept, skipped } = await load(file, { dryRun: step === 'check' });
+    if (!fs.existsSync(detailsFile)) console.warn('Without scripts/indiaDetails.py every product still needs a live lookup for allergens.');
+    const { added, updated, kept, skipped } = await load(file, { dryRun: step === 'check', detailsFile });
     console.log(`${step === 'check' ? 'Would add' : 'Added'} ${added}, update ${updated}, leave ${kept} of ours alone, skip ${skipped} without useful data.`);
 })().catch(err => {
     console.error('Import stopped:', err.message);

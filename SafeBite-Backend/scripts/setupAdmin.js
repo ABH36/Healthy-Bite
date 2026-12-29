@@ -1,4 +1,4 @@
-// Creates the admin password hash and token key, and saves them in SafeBite-Backend/.env.
+// Creates the admin password hash, the token key and the password of the reminder job, and saves them in SafeBite-Backend/.env.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -27,7 +27,9 @@ const setValue = (text, key, value) => {
     let text = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
     text = setValue(text, 'JWT_SECRET', crypto.randomBytes(48).toString('hex'));
     text = setValue(text, 'ADMIN_PASSWORD_HASH', hashPassword(password));
+    // Kept when it exists: GitHub sends the same value for the daily reminders
+    if (!/^JOB_SECRET\s*=\s*\S{32,}/m.test(text)) text = setValue(text, 'JOB_SECRET', crypto.randomBytes(32).toString('hex'));
     fs.writeFileSync(envPath, text);
-    console.log('\nSaved JWT_SECRET and ADMIN_PASSWORD_HASH in SafeBite-Backend/.env');
-    console.log('Copy both values from that file into the hosting dashboard, then remember your password.');
+    console.log('\nSaved JWT_SECRET, ADMIN_PASSWORD_HASH and JOB_SECRET in SafeBite-Backend/.env');
+    console.log('Remember your password. For the live server run next: npm run setup:render');
 })();

@@ -73,11 +73,32 @@ const download = async (file, { log = console.log } = {}) => {
     log(`${total} products read, ${kept} from India`);
 };
 
-// Adds the downloaded products as partial ones. Only an older partial copy is ever replaced:
+const readLines = (file) => readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity });
+
+// Allergen tags and English texts from scripts/indiaDetails.py
+const readDetails = async (file) => {
+    const details = new Map();
+    if (!file || !fs.existsSync(file)) return details;
+    for await (const line of readLines(file)) {
+        const { code, allergens_tags: allergens, traces_tags: traces, texts } = JSON.parse(line);
+        details.set(code, { allergens: allergens || [], traces: traces || [], english: texts?.find(x => x.lang === 'en')?.text || '' });
+    }
+    return details;
+};
+
+const addDetails = (raw, extra) => ({
+    ...raw,
+    allergens_tags: [...new Set([...raw.allergens_tags || [], ...extra.allergens])],
+    traces_tags: [...new Set([...raw.traces_tags || [], ...extra.traces])],
+    ingredients_text_en: extra.english
+});
+
+// Adds the downloaded products, as partial ones when their details are missing. Only an older partial copy is ever replaced:
 // anything that was scanned or corrected by hand is more complete than this.
 // Products without a readable English ingredient list are left out: a scan asks for those live,
 // and the live answer can contain a translation.
-const load = async (file, { dryRun = false } = {}) => {
+const load = async (file, { dryRun = false, detailsFile } = {}) => {
+    const details = await readDetails(detailsFile);
     const result = { added: 0, updated: 0, kept: 0, skipped: 0 };
     const seen = new Set();
     let records = new Map();
@@ -85,7 +106,8 @@ const load = async (file, { dryRun = false } = {}) => {
     const flush = async () => {
         const existing = await Product.find({ barcode: { $in: [...records.keys()] } }).select('barcode partial checkedAt').lean();
         for (const { barcode, partial, checkedAt } of existing) {
-            if (partial && checkedAt < records.get(barcode).checkedAt) result.updated++;
+            const record = records.get(barcode);
+            if (partial && (checkedAt < record.checkedAt || !record.partial)) result.updated++;
             else { records.delete(barcode); result.kept++; }
         }
         result.added += records.size - existing.filter(p => records.has(p.barcode)).length;
@@ -98,16 +120,18 @@ const load = async (file, { dryRun = false } = {}) => {
     };
 
     let checkedAt;
-    for await (const line of readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity })) {
-        const raw = JSON.parse(line);
-        if (!checkedAt) { checkedAt = new Date(raw.savedAt); continue; }
+    for await (const line of readLines(file)) {
+        const listed = JSON.parse(line);
+        if (!checkedAt) { checkedAt = new Date(listed.savedAt); continue; }
+        const extra = details.get(listed.code);
+        const raw = extra ? addDetails(listed, extra) : listed;
         const facts = fromOpenFoodFacts(raw);
         if (!BARCODE.test(raw.code) || seen.has(raw.code) || !raw.product_name || !isReadable(parseIngredients(facts.ingredientsText).main)) {
             result.skipped++;
             continue;
         }
         seen.add(raw.code);
-        records.set(raw.code, { ...toRecord(facts, 'openfoodfacts', checkedAt), partial: true });
+        records.set(raw.code, { ...toRecord(facts, 'openfoodfacts', checkedAt), partial: !extra });
         if (records.size === BATCH) await flush();
     }
     await flush();
